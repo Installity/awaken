@@ -21,3 +21,13 @@ pnpm dev
 Debt adds each deficit and surplus across your 14 most recent logged nights, then floors the balance at zero. Times are local, and a log’s date is its wake-up date. The schedule uses your latest logged wake time (07:00 if none) and your sleep need (8 hours by default). The curve is a planning estimate, not a measurement.
 
 The app defaults to a browser-local journal. Entries remain in that browser profile until its site data is cleared. The storage interface also has a Supabase adapter. Apply the migration in `supabase/migrations` and supply `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to make it available. The adapter runs only in the browser and uses an existing Supabase Auth session; Awaken does not provide sign-in or migrate local entries. Without a session it keeps using local storage. Use only a public anon key; the database policies restrict access to each signed-in user’s own rows. No Supabase credentials, external fonts, or assets are needed to build.
+
+## Native iOS app
+
+Awaken for iPhone and iPad runs on iOS/iPadOS 17 or later. Open `ios/Awaken.xcodeproj` in Xcode 16 or later and select the **Awaken** scheme. To run on your own iPhone, connect and select the device, then in the **Awaken** target’s **Signing & Capabilities** choose your Apple Developer team with automatic signing and change the bundle identifier to one your team owns. The selected team must support the HealthKit capability. No signing team or provisioning profile is committed.
+
+Tap **Connect Apple Health** to grant read access to Sleep. Apple Watch sleep appears once the watch syncs to Apple Health. For Sleep Cycle, enable Apple Health sharing in Sleep Cycle and allow it to write Sleep in Apple Health. In Awaken, select the source in **Settings** and tap **Sync now**, or reopen the app to refresh. If nothing imports, check that sleep appears in Apple Health and that Awaken is allowed to read it. You can always log a night manually; that entry takes precedence over the imported night on the same wake date.
+
+Awaken does not send Health data, manual entries or preferences off the device. Health imports read sleep only. A Debug build on the iOS Simulator offers **Load sample Health data** in Settings, which asks separately before writing fictional sessions to the simulator’s Health store.
+
+The Xcode project is checked in. To regenerate it after changing `ios/project.yml`, use XcodeGen (`cd ios && xcodegen generate`). The shared sleep logic can be tested with `swift test --package-path ios/AwakenCore`.
