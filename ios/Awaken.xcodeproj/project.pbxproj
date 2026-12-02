@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		04D7B2722112638DA7410BF4 /* EnergyTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98E1F65103CF7BA67B90C087 /* EnergyTimeline.swift */; };
 		1690A4F66DB577FA90B57DA8 /* WidgetSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B52FE8B82A36184E0F5FB23B /* WidgetSnapshotStore.swift */; };
 		1C4AC98E4E39D6FDFF7B6C24 /* WidgetSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B52FE8B82A36184E0F5FB23B /* WidgetSnapshotStore.swift */; };
 		2A13425B8B8A6CB7A69EEB38 /* LocalSleepJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19131AF46E56522169970D8A /* LocalSleepJournal.swift */; };
@@ -14,6 +15,7 @@
 		3FB87860D3F3EFA994039B23 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 282B8E32605C77E11620B02E /* HomeView.swift */; };
 		636C03B3AFAC5316CED73F4E /* AwakenRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7224347EDB8910822E56B51C /* AwakenRootView.swift */; };
 		6401E4DC02513A3D77539875 /* RhythmViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D05923EF67F9AF6C518DD76D /* RhythmViews.swift */; };
+		6880C02812114A4614C7FC5D /* EnergyWindowPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7FEC22A9277EB876A341BCB /* EnergyWindowPresentation.swift */; };
 		847D41DFFFB5BA7D048370A7 /* HealthKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 914BA6CB260B15740E6FBAE3 /* HealthKit.framework */; };
 		8D07CB2B64A51309D27B9550 /* AwakenCore in Frameworks */ = {isa = PBXBuildFile; productRef = 2CE452798D96D9BC39BB62FF /* AwakenCore */; };
 		8D28A1E8C0FAAB5C50ED2C4F /* AwakenStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03FB9906EDD3F25DF20C6CA1 /* AwakenStyle.swift */; };
@@ -87,9 +89,11 @@
 		7224347EDB8910822E56B51C /* AwakenRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AwakenRootView.swift; sourceTree = "<group>"; };
 		833B8E57EBA76C55539DFFDF /* WidgetLayoutContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetLayoutContent.swift; sourceTree = "<group>"; };
 		914BA6CB260B15740E6FBAE3 /* HealthKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = HealthKit.framework; path = System/Library/Frameworks/HealthKit.framework; sourceTree = SDKROOT; };
+		98E1F65103CF7BA67B90C087 /* EnergyTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnergyTimeline.swift; sourceTree = "<group>"; };
 		9B096390BA958406E4C77E64 /* Awaken.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Awaken.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9F4DC84BFCFD0CF37B843C52 /* HealthSleepStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSleepStore.swift; sourceTree = "<group>"; };
 		A1FD39345389797CB7089C6C /* AwakenUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AwakenUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A7FEC22A9277EB876A341BCB /* EnergyWindowPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnergyWindowPresentation.swift; sourceTree = "<group>"; };
 		B410D7EBB3EC5421717891DD /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		B52FE8B82A36184E0F5FB23B /* WidgetSnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshotStore.swift; sourceTree = "<group>"; };
 		C53A8B4275F4D1F546005DDC /* DebtGauge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebtGauge.swift; sourceTree = "<group>"; };
@@ -164,6 +168,16 @@
 			path = Model;
 			sourceTree = "<group>";
 		};
+		54CEB586B9E7F59ACA10FC6D /* Energy */ = {
+			isa = PBXGroup;
+			children = (
+				98E1F65103CF7BA67B90C087 /* EnergyTimeline.swift */,
+				A7FEC22A9277EB876A341BCB /* EnergyWindowPresentation.swift */,
+			);
+			name = Energy;
+			path = Energy;
+			sourceTree = "<group>";
+		};
 		64CE8B65156D8FC2ACAB3F6A /* UI */ = {
 			isa = PBXGroup;
 			children = (
@@ -176,6 +190,7 @@
 				3003573F0435F7AA96670AE1 /* JournalView.swift */,
 				D05923EF67F9AF6C518DD76D /* RhythmViews.swift */,
 				08B4591074B93DB61683F1F2 /* SettingsView.swift */,
+				54CEB586B9E7F59ACA10FC6D /* Energy */,
 			);
 			path = UI;
 			sourceTree = "<group>";
@@ -401,6 +416,8 @@
 				8D28A1E8C0FAAB5C50ED2C4F /* AwakenStyle.swift in Sources */,
 				E51B5611DD0CCCEF34DE8B4C /* DebtGauge.swift in Sources */,
 				D24FD4C826F1F01F3FF81361 /* EnergyChart.swift in Sources */,
+				04D7B2722112638DA7410BF4 /* EnergyTimeline.swift in Sources */,
+				6880C02812114A4614C7FC5D /* EnergyWindowPresentation.swift in Sources */,
 				D791AD8C74413A3D25F3A4D6 /* HealthSleepStore.swift in Sources */,
 				BD826B21F729C86F10A0B38F /* HealthWelcomeView.swift in Sources */,
 				3FB87860D3F3EFA994039B23 /* HomeView.swift in Sources */,
