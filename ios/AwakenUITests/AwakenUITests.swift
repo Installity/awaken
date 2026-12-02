@@ -6,6 +6,7 @@ final class AwakenUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing", UUID().uuidString]
+        app.launchEnvironment["AWAKEN_TEST_SLEEP_NEED"] = "525"
         app.launch()
 
         XCTAssertTrue(app.buttons["connect-health"].waitForExistence(timeout: 10))
@@ -13,9 +14,15 @@ final class AwakenUITests: XCTestCase {
         app.buttons["skip-health"].tap()
 
         let tabs = app.tabBars
-        XCTAssertTrue(tabs.buttons["Home"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.descendants(matching: .any)["sleep-debt"].exists)
-        capture("Home", app)
+        XCTAssertTrue(tabs.buttons["Sleep"].waitForExistence(timeout: 5))
+        let debt = app.staticTexts["sleep-debt"]
+        XCTAssertTrue(debt.exists)
+        XCTAssertEqual(debt.label, "Sleep debt")
+        XCTAssertEqual(debt.value as? String, "0 minutes")
+        let energy = app.buttons["energy-potential"]
+        XCTAssertEqual(energy.label, "Energy potential")
+        XCTAssertEqual(energy.value as? String, "100%")
+        capture("Sleep", app)
 
         tabs.buttons["Log"].tap()
         app.buttons["add-night"].tap()
@@ -23,11 +30,24 @@ final class AwakenUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["journal-night"].waitForExistence(timeout: 5))
         capture("Log", app)
 
-        tabs.buttons["Schedule"].tap()
+        tabs.buttons["Sleep"].tap()
+        XCTAssertEqual(debt.value as? String, "45 minutes")
+        XCTAssertEqual(energy.value as? String, "96%")
+        energy.tap()
         XCTAssertTrue(app.descendants(matching: .any)["energy-chart"].waitForExistence(timeout: 5))
-        capture("Schedule", app)
+        capture("Energy", app)
 
-        tabs.buttons["Settings"].tap()
+        tabs.buttons["Sleep"].tap()
+        let nextUp = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "next-up-")).firstMatch
+        if !nextUp.isHittable { app.swipeUp() }
+        nextUp.tap()
+        XCTAssertTrue(tabs.buttons["Energy"].isSelected)
+
+        tabs.buttons["Sleep"].tap()
+        let profile = app.buttons["sleep-settings"]
+        if !profile.isHittable { app.swipeDown() }
+        profile.tap()
+        XCTAssertTrue(tabs.buttons["Settings"].isSelected)
         XCTAssertTrue(app.descendants(matching: .any)["health-status"].waitForExistence(timeout: 5))
         capture("Settings", app)
 
@@ -39,11 +59,11 @@ final class AwakenUITests: XCTestCase {
 
         app.open(URL(string: "awaken://schedule")!)
         XCTAssertTrue(app.descendants(matching: .any)["energy-chart"].waitForExistence(timeout: 5))
-        XCTAssertTrue(tabs.buttons["Schedule"].isSelected)
+        XCTAssertTrue(tabs.buttons["Energy"].isSelected)
 
         app.open(URL(string: "awaken://home")!)
         XCTAssertTrue(app.descendants(matching: .any)["sleep-debt"].waitForExistence(timeout: 5))
-        XCTAssertTrue(tabs.buttons["Home"].isSelected)
+        XCTAssertTrue(tabs.buttons["Sleep"].isSelected)
     }
 
     @MainActor
