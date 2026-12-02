@@ -16,8 +16,11 @@ final class HealthSleepStore {
         try await requestAuthorization(toShare: [], read: [HKCategoryType(.sleepAnalysis)])
     }
 
-    func sleepSamples(endingBy now: Date) async throws -> [SleepSample] {
-        let predicate = HKQuery.predicateForSamples(withStart: nil, end: now, options: .strictEndDate)
+    func sleepSamples(endingBy now: Date, calendar: Calendar) async throws -> [SleepSample] {
+        let start = calendar.date(
+            byAdding: .day, value: -SleepNeedEstimate.historyDays, to: calendar.startOfDay(for: now)
+        )
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: now, options: .strictEndDate)
         return try await query(matching: predicate) { samples in
             samples.compactMap(SleepSample.init)
         }

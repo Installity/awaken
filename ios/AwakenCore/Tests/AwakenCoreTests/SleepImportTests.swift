@@ -33,6 +33,20 @@ final class SleepImportTests: XCTestCase {
         ])
     }
 
+    func testOverlappingAwakeIntervalsAreSubtractedFromBothSourceTypes() {
+        let samples = [
+            watch(date(1, 22), date(2, 8), .inBed),
+            watch(date(1, 23), date(2, 7), .asleepCore),
+            watch(date(2, 3), date(2, 4), .awake),
+            cycle(date(1, 22), date(2, 8), .inBed),
+            cycle(date(1, 23, 30), date(2, 6, 30), .asleepUnspecified),
+            cycle(date(2, 3, 30), date(2, 4, 30), .awake),
+        ]
+        XCTAssertEqual(SleepImport.nights(from: samples, filter: .appleWatch, calendar: calendar).first?.sleptMinutes, 420)
+        XCTAssertEqual(SleepImport.nights(from: samples, filter: .sleepCycle, calendar: calendar).first?.sleptMinutes, 360)
+        XCTAssertEqual(SleepImport.nights(from: samples, calendar: calendar).first?.sleptMinutes, 450)
+    }
+
     func testSourcesCreditOnlySamplesUsedByEachNight() {
         let samples = [
             watch(date(1, 23), date(2, 7), .asleepCore),
@@ -49,7 +63,6 @@ final class SleepImportTests: XCTestCase {
             date(2): [.appleWatch],
             date(3): [.sleepCycle],
             date(4): [.appleWatch, .sleepCycle],
-            date(5): [.sleepCycle],
         ])
         XCTAssertEqual(Set(sources.keys), Set(SleepImport.nights(from: samples, calendar: calendar).map(\.date)))
         XCTAssertEqual(SleepImport.sources(from: samples, filter: .appleWatch, calendar: calendar), [
@@ -57,10 +70,8 @@ final class SleepImportTests: XCTestCase {
             date(4): [.appleWatch],
         ])
         XCTAssertEqual(SleepImport.sources(from: samples, filter: .sleepCycle, calendar: calendar), [
-            date(2): [.sleepCycle],
             date(3): [.sleepCycle],
             date(4): [.sleepCycle],
-            date(5): [.sleepCycle],
         ])
     }
 
@@ -81,14 +92,15 @@ final class SleepImportTests: XCTestCase {
         ])
     }
 
-    func testInBedFallbackDependsOnSelectedSources() {
+    func testInBedDoesNotBecomeSleepWhenFilteringSources() {
         let cycleBed = cycle(date(3, 23), date(4, 7), .inBed)
         let watchSleep = watch(date(3, 23, 30), date(4, 6, 30), .asleepCore)
 
         XCTAssertEqual(SleepImport.nights(from: [cycleBed, watchSleep], calendar: calendar).first?.sleptMinutes, 420)
-        XCTAssertEqual(SleepImport.nights(from: [cycleBed, watchSleep], filter: .sleepCycle, calendar: calendar), [
-            SleepNight(date: date(4), bedtime: date(3, 23), wakeTime: date(4, 7), sleptMinutes: 480),
-        ])
+        let cycleOnly = SleepImport.history(from: [cycleBed, watchSleep], filter: .sleepCycle, calendar: calendar)
+        XCTAssertTrue(cycleOnly.nights.isEmpty)
+        XCTAssertTrue(cycleOnly.naps.isEmpty)
+        XCTAssertTrue(cycleOnly.sources.isEmpty)
     }
 
     func testSourceFilterRecognizesNamesAndSleepCycleOnWatch() {
@@ -147,7 +159,7 @@ final class SleepImportTests: XCTestCase {
         ])
     }
 
-    func testShortSeparateNapsAndInvalidIntervalsAreIgnored() {
+    func testSeparateNapsAreCreditedToTheWakeDayAndInvalidIntervalsAreIgnored() {
         let samples = [
             watch(date(1, 15), date(1, 15, 40), .asleepCore),
             watch(date(1, 23), date(2, 7), .asleepCore),
@@ -155,13 +167,14 @@ final class SleepImportTests: XCTestCase {
             watch(date(3, 6), date(3, 4), .asleepCore),
             watch(date(3, 14), date(3, 15, 30), .asleepCore),
         ]
-        let nights = SleepImport.nights(from: samples, calendar: calendar)
-        XCTAssertEqual(nights.map(\.date), [date(4), date(2)])
-        XCTAssertEqual(nights.map(\.sleptMinutes), [90, 480])
-        XCTAssertEqual(nights.last?.bedtime, date(1, 23))
+        let history = SleepImport.history(from: samples, calendar: calendar)
+        XCTAssertEqual(history.nights.map(\.date), [date(2)])
+        XCTAssertEqual(history.nights.map(\.sleptMinutes), [480])
+        XCTAssertEqual(history.nights.first?.bedtime, date(1, 23))
+        XCTAssertEqual(history.naps, [date(1): 40, date(2): 89, date(3): 90])
     }
 
-    func testFallbackSkipsOverlapsButKeepsTouchingAndLaterSessions() {
+    func testInBedNeverAddsSleepBeforeAfterOrAlongsideAnAsleepRecord() {
         let samples = [
             cycle(date(4, 18), date(4, 20), .inBed),
             cycle(date(3, 8), date(3, 12, 30), .inBed),
@@ -170,8 +183,8 @@ final class SleepImportTests: XCTestCase {
             watch(date(1, 8), date(1, 10), .asleepCore),
         ]
         let nights = SleepImport.nights(from: samples, calendar: calendar)
-        XCTAssertEqual(nights.map(\.date), [date(5), date(3), date(2), date(1)])
-        XCTAssertEqual(nights.map(\.sleptMinutes), [120, 120, 120, 120])
+        XCTAssertEqual(nights.map(\.date), [date(3), date(1)])
+        XCTAssertEqual(nights.map(\.sleptMinutes), [120, 120])
     }
 
     func testDSTUsesElapsedTimeAndLocalNoonAsTheBoundary() {

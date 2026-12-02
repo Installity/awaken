@@ -53,7 +53,7 @@ struct WidgetColors {
     func tint(_ kind: WidgetLayoutWindow.Kind) -> Color {
         guard usesBackdrop else { return .primary }
         switch kind {
-        case .grogginess, .windDown: return Self.lavender
+        case .grogginess, .windDown, .melatonin: return Self.lavender
         case .morningLight: return Self.amber
         case .morningPeak: return Self.sky
         case .afternoonDip: return Self.coral

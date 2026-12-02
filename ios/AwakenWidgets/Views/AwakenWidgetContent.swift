@@ -172,6 +172,7 @@ struct AwakenWidgetContent: View {
         case .morningPeak, .eveningPeak: return "Peak focus"
         case .afternoonDip: return "Take a breather"
         case .windDown: return "Wind down"
+        case .melatonin: return "Ready for rest"
         case .grogginess, .morningLight: return "Ease into the day"
         case nil: return isNight ? "Night rhythm" : "Find your flow"
         }
@@ -286,6 +287,7 @@ extension WidgetLayoutWindow.Kind {
         case .afternoonDip: "Afternoon dip"
         case .eveningPeak: "Evening peak"
         case .windDown: "Wind-down"
+        case .melatonin: "Melatonin window"
         }
     }
 }

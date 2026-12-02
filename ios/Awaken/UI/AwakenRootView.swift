@@ -70,7 +70,7 @@ struct AwakenRootView: View {
             .tag(Tab.energy)
 
             JournalView(
-                nights: model.nights,
+                nights: model.nights, debtMinutes: model.debtMinutes,
                 loadError: model.journalLoadError,
                 save: { try model.saveManualNight(wakeDate: $0, bedtime: $1, wakeTime: $2) },
                 remove: { try model.removeManualNight(wakeDate: $0) }

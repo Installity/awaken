@@ -15,14 +15,14 @@ final class HomeMetricsTests: XCTestCase {
     func testDebtDeltaRecomputesThePreviousFourteenLoggedNights() {
         let previous = [night(1, 360)] + (2...14).map { night($0, 480) }
         let metrics = HomeMetrics(nights: previous + [night(15, 435)])
-        XCTAssertEqual(metrics.debtMinutes, 45)
-        XCTAssertEqual(metrics.debtDeltaMinutes, -75)
+        XCTAssertEqual(metrics.debtMinutes, 95)
+        XCTAssertEqual(metrics.debtDeltaMinutes, 53)
 
         let withShortNight = HomeMetrics(nights: [night(2, 435), night(1, 480)])
-        XCTAssertEqual(withShortNight.debtDeltaMinutes, 45)
+        XCTAssertEqual(withShortNight.debtDeltaMinutes, 95)
 
         let repaid = HomeMetrics(nights: [night(1, 450), night(2, 540)])
-        XCTAssertEqual(repaid.debtDeltaMinutes, -30)
+        XCTAssertEqual(repaid.debtDeltaMinutes, -64)
     }
 
     func testEnergyPotentialRoundsAndClamps() {
@@ -31,17 +31,17 @@ final class HomeMetricsTests: XCTestCase {
         XCTAssertEqual(empty.energyPotential, 100)
 
         let sample = HomeMetrics(nights: (1...10).map { night($0, 405) })
-        XCTAssertEqual(sample.debtMinutes, 750)
-        XCTAssertEqual(sample.energyPotential, 38)
+        XCTAssertEqual(sample.debtMinutes, 920)
+        XCTAssertEqual(sample.energyPotential, 23)
         XCTAssertEqual(HomeMetrics(nights: (1...14).map { night($0, 360) }).energyPotential, 0)
     }
 
     func testNextUpOrdersEventsAndWindowsAcrossMidnight() {
         let schedule = EnergySchedule(wakeMinutes: 9 * 60, needMinutes: 450)
         let upcoming = HomeMetrics.nextUp(in: schedule, at: 23 * 60)
-        XCTAssertEqual(upcoming.map(\.id), [.windDown, .bedtime, .morningLight])
-        XCTAssertEqual(upcoming.map(\.startMinute), [30, 90, 540])
-        XCTAssertEqual(upcoming.map(\.endMinute), [90, nil, 570])
+        XCTAssertEqual(upcoming.map(\.id), [.windDown, .melatonin, .morningLight])
+        XCTAssertEqual(upcoming.map(\.startMinute), [0, 90, 540])
+        XCTAssertEqual(upcoming.map(\.endMinute), [90, 150, 570])
     }
 
     func testNextUpKeepsMidnightSpanningRangesAndTiedStarts() {

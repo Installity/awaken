@@ -1,7 +1,7 @@
 public struct EnergyCurve: Sendable {
     public enum Kind: String, Sendable {
         case grogginess, morningLight, morningPeak, afternoonDip, caffeineCutoff
-        case eveningPeak, windDown, bedtime, overnight
+        case eveningPeak, windDown, melatonin, overnight
     }
 
     public struct Window: Identifiable, Equatable, Sendable {
@@ -46,12 +46,13 @@ public struct EnergyCurve: Sendable {
         let afternoonDip = window(.afternoonDip, offsets.afternoonDip)
         let eveningPeak = window(.eveningPeak, offsets.eveningPeak)
         let windDown = window(.windDown, offsets.windDown, at: offsets.windDown.startMinute)
-        let overnight = window(.overnight, .init(startMinute: offsets.bedtime, endMinute: SleepMath.dayMinutes))
-        phases = [grogginess, morningPeak, afternoonDip, eveningPeak, windDown, overnight]
+        let melatonin = window(.melatonin, offsets.melatonin, at: offsets.melatonin.startMinute)
+        let overnight = window(.overnight, .init(startMinute: offsets.melatonin.endMinute, endMinute: SleepMath.dayMinutes))
+        phases = [grogginess, morningPeak, afternoonDip, eveningPeak, windDown, melatonin, overnight]
         annotations = [
             window(.morningLight, offsets.morningLight, at: offsets.morningLight.startMinute),
             grogginess, morningPeak, afternoonDip, event(.caffeineCutoff, at: offsets.caffeineCutoff),
-            eveningPeak, windDown, event(.bedtime, at: offsets.bedtime)
+            eveningPeak, windDown, melatonin
         ]
 
         var points = [

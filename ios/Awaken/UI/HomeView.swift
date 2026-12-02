@@ -13,14 +13,14 @@ struct SleepHomeView: View {
 
     var body: some View {
         let nights = model.nights.map(\.night)
-        let metrics = HomeMetrics(nights: nights, needMinutes: model.sleepNeedMinutes)
+        let metrics = model.homeMetrics
         let schedule = EnergySchedule(wakeMinutes: model.scheduleWakeMinutes, needMinutes: model.sleepNeedMinutes)
 
         AwakenPage {
             TimelineView(.everyMinute) { context in
                 VStack(alignment: .leading, spacing: 16) {
                     header(endingAt: context.date)
-                    SleepDebtHero(debt: metrics.debtMinutes, nightCount: nights.count)
+                    SleepDebtHero(debt: metrics.debtMinutes, nightCount: nights.count, isCalibrated: metrics.isDebtCalibrated)
                     summary(metrics, hasNights: !nights.isEmpty)
                     nextUp(schedule, now: context.date)
                     if nights.isEmpty {
@@ -204,6 +204,7 @@ private struct SleepSummaryTile: ViewModifier {
 private struct SleepDebtHero: View {
     let debt: Int
     let nightCount: Int
+    let isCalibrated: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.calendar) private var calendar
@@ -237,6 +238,11 @@ private struct SleepDebtHero: View {
                         .font(.headline.weight(.medium))
                         .foregroundStyle(NightPalette.quiet)
                         .accessibilityHidden(true)
+                    if isCalibrated {
+                        Text("Calibrated")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(NightPalette.mint)
+                    }
                 }
                 .padding(.trailing, 26)
                 Spacer(minLength: 18)
@@ -334,7 +340,7 @@ private extension HomeMetrics.ScheduleItem.Kind {
         case .eveningPeak: ("Evening peak", "bolt", NightPalette.mint)
         case .caffeineCutoff: ("Caffeine cutoff", "cup.and.saucer", NightPalette.amber)
         case .windDown: ("Wind-down", "moon", NightPalette.lavender)
-        case .bedtime: ("Bedtime", "bed.double", NightPalette.sky)
+        case .melatonin: ("Melatonin window", "moon.stars", NightPalette.lavender)
         }
     }
 }

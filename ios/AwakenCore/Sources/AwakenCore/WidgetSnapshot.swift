@@ -4,6 +4,7 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     public let nightCount: Int
     public let debtMinutes: Int
     public let schedule: EnergySchedule
+    public let debtCalibration: SleepDebtCalibration?
 
     public var wakeMinutes: Int { schedule.wakeMinutes }
     public var needMinutes: Int { schedule.needMinutes }
@@ -12,26 +13,31 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         nights: [SleepNight],
         needMinutes: Int = SleepMath.defaultNeedMinutes,
         wakeMinutes: Int? = nil,
+        naps: [Date: Int] = [:],
+        calibration: SleepDebtCalibration? = nil,
         calendar: Calendar = .current
     ) {
         let need = min(max(needMinutes, SleepMath.minNeedMinutes), SleepMath.maxNeedMinutes)
-        let latestWake = nights.max { $0.date < $1.date }.map {
-            SleepMath.minutesSinceMidnight($0.wakeTime, calendar: calendar)
-        }
         self.init(
             nightCount: nights.count,
-            debtMinutes: SleepMath.sleepDebt(nights, needMinutes: need),
+            debtMinutes: SleepMath.weightedSleepDebt(
+                nights, needMinutes: need, naps: naps, calibration: calibration, calendar: calendar
+            ),
             schedule: EnergySchedule(
-                wakeMinutes: wakeMinutes ?? latestWake ?? SleepMath.defaultWakeMinutes,
+                wakeMinutes: wakeMinutes ?? EnergySchedule.typicalWakeMinutes(nights: nights, calendar: calendar),
                 needMinutes: need
-            )
+            ),
+            debtCalibration: calibration
         )
     }
 
-    private init(nightCount: Int, debtMinutes: Int, schedule: EnergySchedule) {
+    private init(
+        nightCount: Int, debtMinutes: Int, schedule: EnergySchedule, debtCalibration: SleepDebtCalibration? = nil
+    ) {
         self.nightCount = nightCount
         self.debtMinutes = debtMinutes
         self.schedule = schedule
+        self.debtCalibration = debtCalibration
     }
 
     public static let sample = Self(
@@ -55,7 +61,7 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
 
 public struct WidgetEnergyWindow: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
-        case grogginess, morningPeak, afternoonDip, eveningPeak, windDown
+        case grogginess, morningPeak, afternoonDip, eveningPeak, windDown, melatonin
     }
 
     public let kind: Kind
@@ -69,6 +75,7 @@ public struct WidgetEnergyWindow: Equatable, Sendable {
         case .afternoonDip: "Afternoon dip"
         case .eveningPeak: "Evening peak"
         case .windDown: "Wind-down"
+        case .melatonin: "Melatonin window"
         }
     }
 }
@@ -145,7 +152,7 @@ public struct WidgetTimeline: Equatable, Sendable {
         let schedule = snapshot.schedule
         let nextWake = clock.nextOccurrence(of: schedule.wakeMinutes, at: now)
         refreshDate = min(clock.nextDay, nextWake)
-        guard snapshot.nightCount > 0 else {
+        guard snapshot.nightCount > 0 || snapshot.debtCalibration != nil else {
             dates = [now]
             return
         }
@@ -196,6 +203,7 @@ private struct WidgetClock {
             (.afternoonDip, schedule.afternoonDip),
             (.eveningPeak, schedule.eveningPeak),
             (.windDown, schedule.windDown),
+            (.melatonin, schedule.melatonin),
         ]
         let previousDay = calendar.date(byAdding: .day, value: -1, to: day) ?? day
         return [calendar.startOfDay(for: previousDay), day, nextDay].flatMap { startDay in

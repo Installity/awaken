@@ -24,7 +24,7 @@ struct AwakenWidgetProvider: TimelineProvider {
     }
 
     private func latest() -> WidgetSnapshot {
-        WidgetSnapshotStore.read() ?? WidgetSnapshot(nights: [])
+        WidgetSnapshotStore().read() ?? WidgetSnapshot(nights: [])
     }
 }
 
