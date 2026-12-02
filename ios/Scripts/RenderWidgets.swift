@@ -27,8 +27,14 @@ struct RenderWidgets {
             snapshot: WidgetSnapshot(nights: nights, needMinutes: 840, calendar: calendar),
             date: time(20, 0), calendar: calendar
         )
+        let calibration = SleepDebtCalibration(targetMinutes: 630, date: day, nights: nights, calendar: calendar)
+        let calibrated = WidgetLayoutContent(
+            snapshot: WidgetSnapshot(nights: nights, calibration: calibration, calendar: calendar),
+            date: time(17, 0), calendar: calendar
+        )
         let fixtures: [(String, WidgetLayoutContent, DynamicTypeSize)] = [
             ("Normal", normal, .large),
+            ("Calibrated", calibrated, .large),
             ("Long", long, .large),
             ("Accessibility", long, .accessibility5),
             ("Empty", .empty(at: day), .accessibility5),

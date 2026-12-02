@@ -3,6 +3,7 @@ import SwiftUI
 
 struct JournalView: View {
     let nights: [AppJournalNight]
+    let debtMinutes: Int
     let loadError: String?
     let save: (Date, Date, Date) throws -> Void
     let remove: (Date) throws -> Void
@@ -16,6 +17,11 @@ struct JournalView: View {
                 title: "Log your sleep",
                 detail: "See what came in from Apple Health, or add a night yourself."
             )
+            LabeledContent("Sleep debt", value: SleepMath.formatDuration(debtMinutes))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(NightPalette.sky)
+                .accessibilityIdentifier("journal-debt")
+
             Button {
                 editing = NightEditorSelection(night: nil)
             } label: {

@@ -65,6 +65,39 @@ public struct SleepNight: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+public struct SleepDebtCalibration: Codable, Equatable, Sendable {
+    public let targetMinutes: Int
+    public let date: Date
+    public let computedMinutes: Int
+    private let throughNightDate: Date
+
+    public init(
+        targetMinutes: Int, date: Date, nights: [SleepNight],
+        needMinutes: Int = SleepMath.defaultNeedMinutes, naps: [Date: Int] = [:], calendar: Calendar = .current
+    ) {
+        self.targetMinutes = max(0, targetMinutes)
+        self.date = date
+        computedMinutes = SleepMath.weightedSleepDebt(nights, needMinutes: needMinutes, naps: naps, calendar: calendar)
+        throughNightDate = max(calendar.startOfDay(for: date), nights.map(\.date).max() ?? .distantPast)
+    }
+
+    public func effectiveOffset(for nights: [SleepNight]) -> Int {
+        let remaining = remainingSlots(in: nights)
+        let offset = targetMinutes - computedMinutes
+        return Int((Double(offset) * Double(remaining) / Double(SleepMath.debtNights)).rounded())
+    }
+
+    public func isActive(for nights: [SleepNight]) -> Bool {
+        remainingSlots(in: nights) > 0
+    }
+
+    private func remainingSlots(in nights: [SleepNight]) -> Int {
+        // Empty slots also belong to the baseline so sparse histories start at the exact target.
+        let newer = nights.lazy.filter { $0.date > throughNightDate }.prefix(SleepMath.debtNights).count
+        return SleepMath.debtNights - newer
+    }
+}
+
 public enum SleepMath {
     public static let dayMinutes = 24 * 60
     public static let defaultNeedMinutes = 8 * 60
@@ -99,10 +132,42 @@ public enum SleepMath {
         nights.sorted { $0.date > $1.date }
     }
 
+    // Flat debt retained for parity with the web model.
     public static func sleepDebt(_ nights: [SleepNight], needMinutes: Int = defaultNeedMinutes) -> Int {
         let balance = recentNights(nights).prefix(debtNights).reduce(0) {
             $0 + needMinutes - $1.sleptMinutes
         }
         return max(0, balance)
+    }
+
+    private static let debtWeights: [Double] = {
+        let weights = (0..<debtNights).map { pow(0.87, Double($0)) }
+        let scale = Double(debtNights) / weights.reduce(0, +)
+        return weights.map { $0 * scale }
+    }()
+
+    public static func weightedSleepDebt(
+        _ nights: [SleepNight], needMinutes: Int = defaultNeedMinutes, naps: [Date: Int] = [:],
+        calibration: SleepDebtCalibration? = nil, calendar: Calendar = .current
+    ) -> Int {
+        var balances: [Date: Int] = [:]
+        for (date, minutes) in naps {
+            balances[calendar.startOfDay(for: date), default: 0] -= minutes
+        }
+        for night in nights {
+            balances[calendar.startOfDay(for: night.date), default: 0] += needMinutes - night.sleptMinutes
+        }
+        let computed: Int
+        if let latest = balances.keys.max() {
+            let balance = debtWeights.enumerated().reduce(0.0) { sum, entry in
+                let (age, weight) = entry
+                guard let day = calendar.date(byAdding: .day, value: -age, to: latest) else { return sum }
+                return sum + weight * Double(balances[calendar.startOfDay(for: day), default: 0])
+            }
+            computed = max(0, Int(balance.rounded()))
+        } else {
+            computed = 0
+        }
+        return max(0, computed + (calibration?.effectiveOffset(for: nights) ?? 0))
     }
 }

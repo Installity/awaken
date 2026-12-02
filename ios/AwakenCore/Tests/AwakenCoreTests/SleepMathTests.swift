@@ -28,23 +28,24 @@ final class SleepMathTests: XCTestCase {
         XCTAssertEqual(nights.first, newest)
     }
 
-    func testEveryScheduleWindowMatchesWebFixture() {
+    func testCircadianRemindersFollowSleepOpportunity() {
         let schedule = EnergySchedule(wakeMinutes: 420, needMinutes: 480)
         XCTAssertEqual(times(schedule.grogginess), ["07:00", "08:30"])
         XCTAssertEqual(times(schedule.morningPeak), ["09:00", "12:00"])
         XCTAssertEqual(times(schedule.afternoonDip), ["14:00", "16:00"])
         XCTAssertEqual(times(schedule.eveningPeak), ["17:00", "19:00"])
-        XCTAssertEqual(times(schedule.windDown), ["22:00", "23:00"])
-        XCTAssertEqual(SleepMath.formatTime(schedule.caffeineCutoff), "15:00")
+        XCTAssertEqual(times(schedule.windDown), ["21:30", "23:00"])
+        XCTAssertEqual(SleepMath.formatTime(schedule.caffeineCutoff), "13:00")
         XCTAssertEqual(times(schedule.morningLight), ["07:00", "07:30"])
         XCTAssertEqual(SleepMath.formatTime(schedule.bedtime), "23:00")
+        XCTAssertEqual(times(schedule.melatonin), ["23:00", "00:00"])
     }
 
     func testWindowsAndClockFormattingWrapMidnight() {
         let schedule = EnergySchedule(wakeMinutes: 22 * 60 + 45, needMinutes: 450)
         XCTAssertEqual(times(schedule.grogginess), ["22:45", "00:15"])
         XCTAssertEqual(times(schedule.morningPeak), ["00:45", "03:45"])
-        XCTAssertEqual(times(schedule.windDown), ["14:15", "15:15"])
+        XCTAssertEqual(times(schedule.windDown), ["13:45", "15:15"])
         XCTAssertEqual(schedule.offsets.grogginess.startMinute, 0)
         XCTAssertEqual(schedule.offsets.grogginess.endMinute, 90)
         XCTAssertEqual(SleepMath.formatTime(EnergySchedule(wakeMinutes: 540, needMinutes: 450).bedtime), "01:30")

@@ -3,7 +3,7 @@ import Foundation
 
 extension WidgetLayoutContent {
     init(snapshot: WidgetSnapshot, date: Date, calendar: Calendar = .current) {
-        guard snapshot.nightCount > 0 else {
+        guard snapshot.nightCount > 0 || snapshot.debtCalibration != nil else {
             self = .empty(at: date)
             return
         }
@@ -33,6 +33,7 @@ extension WidgetLayoutWindow.Kind {
         case .afternoonDip: self = .afternoonDip
         case .eveningPeak: self = .eveningPeak
         case .windDown: self = .windDown
+        case .melatonin: self = .melatonin
         }
     }
 }

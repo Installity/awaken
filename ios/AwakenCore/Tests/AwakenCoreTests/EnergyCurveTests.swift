@@ -46,7 +46,7 @@ final class EnergyCurveTests: XCTestCase {
         XCTAssertNil(curve.currentWindow(at: 12 * 60))
         XCTAssertEqual(curve.currentWindow(at: 15 * 60)?.id, .afternoonDip)
         XCTAssertEqual(curve.nextWindow(after: 15 * 60).id, .eveningPeak)
-        XCTAssertEqual(curve.currentWindow(at: 23 * 60)?.id, .overnight)
+        XCTAssertEqual(curve.currentWindow(at: 23 * 60)?.id, .melatonin)
         XCTAssertEqual(curve.currentWindow(at: 0)?.id, .overnight)
         XCTAssertEqual(curve.nextWindow(after: 0).id, .grogginess)
     }
@@ -60,10 +60,10 @@ final class EnergyCurveTests: XCTestCase {
         XCTAssertEqual(curve.minute(of: window.startOffset), 9 * 60)
         XCTAssertEqual(curve.minute(of: window.endOffset), 12 * 60)
         XCTAssertEqual(morning.level, curve.energy(at: 9 * 60))
-        XCTAssertFalse(curve.reading(at: 15 * 60).isPastCaffeineCutoff)
-        XCTAssertTrue(curve.reading(at: 15 * 60 + 1).isPastCaffeineCutoff)
+        XCTAssertFalse(curve.reading(at: 13 * 60).isPastCaffeineCutoff)
+        XCTAssertTrue(curve.reading(at: 13 * 60 + 1).isPastCaffeineCutoff)
         XCTAssertEqual(curve.reading(at: 23 * 60 - 1).window?.id, .windDown)
-        XCTAssertEqual(curve.reading(at: 23 * 60).window?.id, .overnight)
+        XCTAssertEqual(curve.reading(at: 23 * 60).window?.id, .melatonin)
         XCTAssertEqual(curve.reading(at: 24 * 60 + 20), curve.reading(at: 20))
         XCTAssertEqual(curve.reading(at: 20).window?.id, .overnight)
         XCTAssertTrue(curve.reading(at: 20).isPastCaffeineCutoff)
@@ -74,7 +74,8 @@ final class EnergyCurveTests: XCTestCase {
         let curve = EnergyCurve(schedule: EnergySchedule(wakeMinutes: 8 * 60 + 30, needMinutes: 8 * 60))
         XCTAssertEqual(curve.currentWindow(at: 23 * 60 + 55)?.id, .windDown)
         XCTAssertEqual(curve.currentWindow(at: 0)?.id, .windDown)
-        XCTAssertEqual(curve.nextWindow(after: 0).id, .overnight)
-        XCTAssertEqual(curve.currentWindow(at: 30)?.id, .overnight)
+        XCTAssertEqual(curve.nextWindow(after: 0).id, .melatonin)
+        XCTAssertEqual(curve.currentWindow(at: 30)?.id, .melatonin)
+        XCTAssertEqual(curve.currentWindow(at: 90)?.id, .overnight)
     }
 }

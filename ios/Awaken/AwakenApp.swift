@@ -24,7 +24,8 @@ struct AwakenApp: App {
             let model = AppModel(preferences: preferences, journalURL: journal)
             if arguments.contains("--sleep-source-fixtures") { model.loadSleepSourceFixtures() }
             if let goal = ProcessInfo.processInfo.environment["AWAKEN_TEST_SLEEP_NEED"].flatMap(Int.init) {
-                model.sleepNeedMinutes = goal
+                model.sleepNeedMode = .manual
+                model.setManualSleepNeed(goal)
             }
             return model
         }

@@ -109,79 +109,107 @@ public enum SleepImport {
     public static let minimumSessionMinutes = 90
     private static let maximumGap: TimeInterval = 90 * 60
 
-    /// Wake times in [previous local noon, current local noon) belong to the current journal day.
+    public struct History: Sendable {
+        public let nights: [SleepNight]
+        public let sources: [Date: [SleepSourceKind]]
+        public let naps: [Date: Int]
+    }
+
     public static func nights(
         from samples: [SleepSample],
         filter: SleepSourceFilter = .all,
         calendar: Calendar = .current
     ) -> [SleepNight] {
-        let selected = samples.filter { $0.start < $0.end && filter.includes($0) }
-        let (asleep, fallback) = contributingSessions(from: selected, calendar: calendar)
-        let byDay = Dictionary(grouping: asleep + fallback) { journalDay(for: $0.end, calendar: calendar) }
-        let nights = byDay.compactMap { day, sessions -> SleepNight? in
-            guard let start = sessions.map(\.start).min(), let end = sessions.map(\.end).max() else { return nil }
-            let seconds = sessions.reduce(0) { $0 + $1.seconds }
-            return SleepNight(
-                date: day, bedtime: start, wakeTime: end, sleptMinutes: Int((seconds / 60).rounded())
-            )
-        }
-        return SleepMath.recentNights(nights)
+        history(from: samples, filter: filter, calendar: calendar).nights
     }
 
-    /// Lists sources contributing to each imported journal day, including overlapping asleep samples.
     public static func sources(
         from samples: [SleepSample],
         filter: SleepSourceFilter = .all,
         calendar: Calendar = .current
     ) -> [Date: [SleepSourceKind]] {
-        let selected = samples.filter { $0.start < $0.end && filter.includes($0) }
-        let (asleep, fallback) = contributingSessions(from: selected, calendar: calendar)
-        var byDay: [Date: Set<SleepSourceKind>] = [:]
+        history(from: samples, filter: filter, calendar: calendar).sources
+    }
 
-        func attribute(_ samples: [SleepSample], to sessions: [Session]) {
-            guard !sessions.isEmpty else { return }
-            var sessionIndex = sessions.startIndex
-            for sample in samples.sorted(by: { $0.start < $1.start }) {
-                while sessionIndex < sessions.endIndex, sessions[sessionIndex].end <= sample.start {
-                    sessionIndex += 1
+    public static func history(
+        from samples: [SleepSample],
+        filter: SleepSourceFilter = .all,
+        calendar: Calendar = .current
+    ) -> History {
+        let selected = samples.filter { $0.start < $0.end && filter.includes($0) }
+        let wakeBySource = Dictionary(grouping: selected.filter { $0.stage == .awake }, by: Source.init)
+            .mapValues { union($0.map { Interval(start: $0.start, end: $0.end) }) }
+        let asleep = selected.filter { $0.stage.isAsleep }.flatMap { sample in
+            subtract(wakeBySource[Source(sample), default: []], from: Interval(start: sample.start, end: sample.end))
+                .map { (interval: $0, source: SleepSourceKind(sample: sample)) }
+        }.sorted { $0.interval.start < $1.interval.start }
+        let sessions = sessions(in: union(asleep.map(\.interval)))
+        var nightSessions: [Date: [Session]] = [:]
+        var napSeconds: [Date: TimeInterval] = [:]
+        var sources: [Date: Set<SleepSourceKind>] = [:]
+        var sampleIndex = asleep.startIndex
+        for session in sessions {
+            let startMinute = SleepMath.minutesSinceMidnight(session.start, calendar: calendar)
+            let endMinute = SleepMath.minutesSinceMidnight(session.end, calendar: calendar)
+            let wakeDay = calendar.startOfDay(for: session.end)
+            let isAfternoonNap = calendar.isDate(session.start, inSameDayAs: session.end)
+                && startMinute >= 12 * 60 && endMinute <= 20 * 60 && session.seconds < 3 * 3600
+            if session.seconds < TimeInterval(minimumSessionMinutes * 60) || isAfternoonNap {
+                napSeconds[wakeDay, default: 0] += session.seconds
+                continue
+            }
+
+            let day = journalDay(for: session.end, calendar: calendar)
+            nightSessions[day, default: []].append(session)
+            while sampleIndex < asleep.endIndex, asleep[sampleIndex].interval.start < session.end {
+                let sample = asleep[sampleIndex]
+                if sample.interval.end > session.start {
+                    sources[day, default: []].insert(sample.source)
                 }
-                guard sessionIndex < sessions.endIndex else { break }
-                let session = sessions[sessionIndex]
-                // A sample is contiguous, so it can overlap at most one session of its own stage group.
-                guard sample.end > session.start else { continue }
-                let day = journalDay(for: session.end, calendar: calendar)
-                byDay[day, default: []].insert(SleepSourceKind(sample: sample))
+                sampleIndex += 1
             }
         }
+        let nights = nightSessions.compactMap { day, sessions -> SleepNight? in
+            guard let start = sessions.first?.start, let end = sessions.last?.end else { return nil }
+            let seconds = sessions.reduce(0) { $0 + $1.seconds }
+            return SleepNight(date: day, bedtime: start, wakeTime: end, sleptMinutes: Int((seconds / 60).rounded()))
+        }
+        return History(
+            nights: SleepMath.recentNights(nights),
+            sources: sources.mapValues { $0.sorted { ($0.sortPriority, $0.title) < ($1.sortPriority, $1.title) } },
+            naps: napSeconds.mapValues { Int(($0 / 60).rounded()) }.filter { $0.value > 0 }
+        )
+    }
 
-        attribute(selected.filter { $0.stage.isAsleep }, to: asleep)
-        attribute(selected.filter { $0.stage == .inBed }, to: fallback)
-        return byDay.mapValues { sources in
-            sources.sorted { ($0.sortPriority, $0.title) < ($1.sortPriority, $1.title) }
+    private struct Source: Hashable {
+        let name: String
+        let bundle: String
+        let product: String?
+
+        init(_ sample: SleepSample) {
+            name = sample.sourceName
+            bundle = sample.sourceBundleIdentifier
+            product = sample.productType
         }
     }
 
-    private static func contributingSessions(
-        from selected: [SleepSample], calendar: Calendar
-    ) -> (asleep: [Session], fallback: [Session]) {
-        let asleep = union(selected.filter { $0.stage.isAsleep })
-        let inBed = union(selected.filter { $0.stage == .inBed })
-
-        let asleepSessions = sessions(in: asleep)
-        let asleepDays = Set(asleepSessions.map { journalDay(for: $0.end, calendar: calendar) })
-
-        // An in-bed record can end past noon while its matching sleep ends before noon.
-        // Both lists are chronological, so intervals already passed cannot overlap a later session.
-        var asleepIndex = asleep.startIndex
-        let fallbackSessions = sessions(in: inBed).filter { session in
-            guard !asleepDays.contains(journalDay(for: session.end, calendar: calendar)) else { return false }
-            while asleepIndex < asleep.endIndex, asleep[asleepIndex].end <= session.start {
-                asleepIndex += 1
-            }
-            return asleepIndex == asleep.endIndex || asleep[asleepIndex].start >= session.end
+    private static func subtract(_ awake: [Interval], from interval: Interval) -> [Interval] {
+        var low = awake.startIndex
+        var high = awake.endIndex
+        while low < high {
+            let midpoint = (low + high) / 2
+            if awake[midpoint].end <= interval.start { low = midpoint + 1 } else { high = midpoint }
         }
-        let minimum = TimeInterval(minimumSessionMinutes * 60)
-        return (asleepSessions.filter { $0.seconds >= minimum }, fallbackSessions.filter { $0.seconds >= minimum })
+        var start = interval.start
+        var result: [Interval] = []
+        for gap in awake[low...] {
+            if gap.start >= interval.end { break }
+            if gap.start > start { result.append(Interval(start: start, end: gap.start)) }
+            start = max(start, gap.end)
+            if start >= interval.end { return result }
+        }
+        result.append(Interval(start: start, end: interval.end))
+        return result
     }
 
     private struct Interval {
@@ -197,13 +225,13 @@ public enum SleepImport {
         var seconds: TimeInterval
     }
 
-    private static func union(_ samples: [SleepSample]) -> [Interval] {
+    private static func union(_ intervals: [Interval]) -> [Interval] {
         var result: [Interval] = []
-        for sample in samples.sorted(by: { $0.start < $1.start }) {
-            if let last = result.last, sample.start <= last.end {
-                result[result.count - 1].end = max(sample.end, last.end)
+        for interval in intervals.sorted(by: { $0.start < $1.start }) {
+            if let last = result.last, interval.start <= last.end {
+                result[result.count - 1].end = max(interval.end, last.end)
             } else {
-                result.append(Interval(start: sample.start, end: sample.end))
+                result.append(interval)
             }
         }
         return result
@@ -223,6 +251,7 @@ public enum SleepImport {
         return result
     }
 
+    // Wakes at or after local noon belong to the next journal day.
     private static func journalDay(for wake: Date, calendar: Calendar) -> Date {
         let day = calendar.startOfDay(for: wake)
         guard SleepMath.minutesSinceMidnight(wake, calendar: calendar) >= 12 * 60,

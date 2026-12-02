@@ -24,7 +24,7 @@ struct WidgetLayoutContent: Sendable {
 
 struct WidgetLayoutWindow: Sendable {
     enum Kind: Sendable {
-        case grogginess, morningLight, morningPeak, afternoonDip, eveningPeak, windDown
+        case grogginess, morningLight, morningPeak, afternoonDip, eveningPeak, windDown, melatonin
     }
 
     let kind: Kind

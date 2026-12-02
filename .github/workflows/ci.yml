@@ -39,7 +39,7 @@ jobs:
           destination=$(xcrun simctl list devices available -j | jq -er '
             .devices | to_entries
             | map(select(.key | contains("SimRuntime.iOS-")))
-            | sort_by(.key | split("iOS-")[1] | split("-") | map(tonumber))
+            | sort_by(.key | capture("iOS-(?<v>[0-9]+(-[0-9]+)*)").v | split("-") | map(tonumber))
             | reverse | map(.value[] | select(.name | startswith("iPhone")))
             | first | .udid')
           xcodebuild -project ios/Awaken.xcodeproj -scheme Awaken \

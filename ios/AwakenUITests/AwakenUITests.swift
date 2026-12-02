@@ -31,8 +31,8 @@ final class AwakenUITests: XCTestCase {
         capture("Log", app)
 
         tabs.buttons["Sleep"].tap()
-        XCTAssertEqual(debt.value as? String, "45 minutes")
-        XCTAssertEqual(energy.value as? String, "96%")
+        XCTAssertEqual(debt.value as? String, "1 hour, 35 minutes")
+        XCTAssertEqual(energy.value as? String, "92%")
         energy.tap()
         XCTAssertTrue(app.descendants(matching: .any)["energy-chart"].waitForExistence(timeout: 5))
         capture("Energy", app)
@@ -77,10 +77,11 @@ final class AwakenUITests: XCTestCase {
         XCTAssertTrue(log.waitForExistence(timeout: 5))
         log.tap()
         let nights = app.descendants(matching: .any).matching(identifier: "journal-night")
-        for source in ["Apple Watch and Sleep Cycle", "Sleep Cycle", "Apple Watch"] {
+        for source in ["Apple Watch and Sleep Cycle", "Apple Watch"] {
             let night = nights.matching(NSPredicate(format: "label ENDSWITH %@", "Recorded by \(source)")).firstMatch
             XCTAssertTrue(night.waitForExistence(timeout: 5), "Missing night recorded by \(source)")
         }
+        XCTAssertEqual(nights.count, 2, "An in-bed-only record should not appear as sleep")
         capture("Log sleep sources", app)
 
         app.tabBars.buttons["Settings"].tap()
@@ -95,6 +96,67 @@ final class AwakenUITests: XCTestCase {
         XCTAssertTrue(cycle.label.contains("Classified as: Sleep Cycle"))
         XCTAssertTrue(cycle.label.contains("2 samples"))
         capture("Settings sleep sources", app)
+    }
+
+    @MainActor
+    func testSleepDebtCalibrationPersistsAndCanBeReset() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing", UUID().uuidString, "--sleep-source-fixtures"]
+        app.launch()
+
+        let tabs = app.tabBars
+        let debt = app.staticTexts["sleep-debt"]
+        XCTAssertTrue(debt.waitForExistence(timeout: 5))
+        let calculated = debt.value as? String
+        tabs.buttons["Settings"].tap()
+
+        let row = app.buttons["calibrate-debt"]
+        for _ in 0..<5 where !row.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(row.isHittable)
+        let mode = app.buttons["sleep-need-mode"]
+        XCTAssertTrue(mode.isHittable)
+        XCTAssertEqual(mode.value as? String, "Automatic (estimated)")
+        capture("Settings sleep need", app)
+
+        mode.tap()
+        app.buttons["Manual"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["sleep-need"].exists)
+        mode.tap()
+        app.buttons["Automatic (estimated)"].tap()
+
+        row.tap()
+        let wheels = app.pickerWheels
+        XCTAssertTrue(wheels.firstMatch.waitForExistence(timeout: 5))
+        wheels.element(boundBy: 0).adjust(toPickerWheelValue: "10 h")
+        wheels.element(boundBy: 1).adjust(toPickerWheelValue: "30 m")
+        XCTAssertEqual(app.staticTexts["calibration-value"].label, "10h 30m")
+        capture("Settings calibration picker", app)
+        app.buttons["Save"].tap()
+
+        tabs.buttons["Sleep"].tap()
+        XCTAssertEqual(debt.value as? String, "10 hours, 30 minutes")
+        XCTAssertTrue(app.staticTexts["Calibrated"].exists)
+        capture("Sleep calibrated", app)
+        tabs.buttons["Log"].tap()
+        let logDebt = app.descendants(matching: .any)["journal-debt"]
+        XCTAssertTrue(logDebt.exists)
+        XCTAssertTrue(logDebt.label.contains("10h 30m") || (logDebt.value as? String) == "10h 30m")
+        capture("Log calibrated", app)
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(debt.waitForExistence(timeout: 5))
+        XCTAssertEqual(debt.value as? String, "10 hours, 30 minutes")
+        tabs.buttons["Settings"].tap()
+        for _ in 0..<5 where !row.isHittable { app.swipeUp(velocity: .slow) }
+        row.tap()
+        XCTAssertEqual(app.staticTexts["calibration-value"].label, "10h 30m")
+        app.buttons["Reset to calculated"].tap()
+        tabs.buttons["Sleep"].tap()
+        XCTAssertEqual(debt.value as? String, calculated)
+        XCTAssertFalse(app.staticTexts["Calibrated"].exists)
+        capture("Sleep reset", app)
     }
 
     @MainActor

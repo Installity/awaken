@@ -16,7 +16,7 @@ final class WidgetSnapshotTests: XCTestCase {
         ]
         let snapshot = WidgetSnapshot(nights: nights, needMinutes: 450, calendar: calendar)
         XCTAssertEqual(snapshot.nightCount, 2)
-        XCTAssertEqual(snapshot.debtMinutes, 45)
+        XCTAssertEqual(snapshot.debtMinutes, 71)
         XCTAssertEqual(snapshot.needMinutes, 450)
         XCTAssertEqual(snapshot.wakeMinutes, 375)
         XCTAssertEqual(snapshot.schedule.bedtime, 22 * 60 + 45)
@@ -24,6 +24,26 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(WidgetSnapshot.self, from: data), snapshot)
         let fields = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertEqual(Set(fields.keys), ["nightCount", "debtMinutes", "schedule"])
+    }
+
+    func testSnapshotReadsBeforeAndAfterCalibrationFieldWasAdded() throws {
+        struct PreviousSnapshot: Decodable {
+            let nightCount: Int
+            let debtMinutes: Int
+            let schedule: EnergySchedule
+        }
+
+        let previous = Data(#"{"nightCount":14,"debtMinutes":750,"schedule":{"wakeMinutes":420,"needMinutes":480}}"#.utf8)
+        let upgraded = try JSONDecoder().decode(WidgetSnapshot.self, from: previous)
+        XCTAssertEqual(upgraded.debtMinutes, 750)
+        XCTAssertNil(upgraded.debtCalibration)
+
+        let calibration = SleepDebtCalibration(targetMinutes: 630, date: date(2), nights: [], calendar: calendar)
+        let current = WidgetSnapshot(nights: [], calibration: calibration, calendar: calendar)
+        let rolledBack = try JSONDecoder().decode(PreviousSnapshot.self, from: JSONEncoder().encode(current))
+        XCTAssertEqual(rolledBack.nightCount, current.nightCount)
+        XCTAssertEqual(rolledBack.debtMinutes, current.debtMinutes)
+        XCTAssertEqual(rolledBack.schedule, current.schedule)
     }
 
     func testWindowBoundariesAndGapChooseCurrentAndUpcoming() {
@@ -34,7 +54,7 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(active.current?.end, date(2, 12))
         XCTAssertEqual(active.upcoming.map(\.kind), [.afternoonDip, .eveningPeak])
         XCTAssertEqual(active.upcoming.map(\.start), [date(2, 14), date(2, 17)])
-        XCTAssertEqual(active.caffeineCutoff, date(2, 15))
+        XCTAssertEqual(active.caffeineCutoff, date(2, 13))
         XCTAssertEqual(active.bedtime, date(2, 23))
         XCTAssertEqual(active.nextWake, date(3, 7))
 
@@ -72,8 +92,8 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertTrue(timeline.dates.allSatisfy { $0 < date(3) })
         for boundary in [
             date(2, 7, 13), date(2, 7, 43), date(2, 8, 43), date(2, 9, 13), date(2, 12, 13),
-            date(2, 14, 13), date(2, 15, 13), date(2, 16, 13), date(2, 17, 13), date(2, 19, 13),
-            date(2, 22, 13), date(2, 23, 13),
+            date(2, 14, 13), date(2, 13, 13), date(2, 16, 13), date(2, 17, 13), date(2, 19, 13),
+            date(2, 21, 43), date(2, 23, 13),
         ] {
             XCTAssertTrue(timeline.dates.contains(boundary), "Missing boundary \(boundary)")
         }

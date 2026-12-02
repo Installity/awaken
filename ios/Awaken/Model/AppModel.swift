@@ -36,11 +36,16 @@ struct HealthSleepSource: Identifiable {
     let count: Int
 }
 
+enum SleepNeedMode: String, CaseIterable {
+    case automatic, manual
+}
+
 @MainActor
 @Observable
 final class AppModel {
     private enum Preference {
         static let sleepNeed = "awaken.sleepNeedMinutes"
+        static let sleepNeedMode = "awaken.sleepNeedMode"
         static let sourceFilter = "awaken.sleepSourceFilter"
         static let onboarding = "awaken.healthOnboardingCompleted"
         static let requestedHealthAccess = "awaken.requestedHealthReadAccess"
@@ -50,12 +55,17 @@ final class AppModel {
     @ObservationIgnored private let preferences: UserDefaults
     @ObservationIgnored private let health = HealthSleepStore()
     @ObservationIgnored private let journal: LocalSleepJournal
-    @ObservationIgnored private let publishesWidgetSnapshot: Bool
+    @ObservationIgnored private let snapshotStore: WidgetSnapshotStore
+    @ObservationIgnored private let reloadsWidgets: Bool
     private var healthSamples: [SleepSample] = []
     private var importedNights: [SleepNight] = []
     private var importedSources: [Date: [SleepSourceKind]] = [:]
+    private var importedNaps: [Date: Int] = [:]
     private var manualEntries: [ManualSleepEntry] = []
-    private var preferredSleepNeedMinutes: Int
+    private var preferredSleepNeedMode: SleepNeedMode
+    private(set) var manualSleepNeedMinutes: Int
+    private(set) var sleepNeedEstimate = SleepNeedEstimate(nights: [], endingAt: .now)
+    private(set) var debtCalibration: SleepDebtCalibration?
     private var preferredSourceFilter: SleepSourceFilter
     private var healthError: String?
     private var checkedHealthThisLaunch = false
@@ -69,10 +79,15 @@ final class AppModel {
     init(preferences: UserDefaults = .standard, journalURL: URL? = nil) {
         self.preferences = preferences
         journal = LocalSleepJournal(overrideURL: journalURL)
-        publishesWidgetSnapshot = preferences === UserDefaults.standard && journalURL == nil
-        preferredSleepNeedMinutes = Self.clampNeed(
-            preferences.object(forKey: Preference.sleepNeed) as? Int ?? SleepMath.defaultNeedMinutes
+        reloadsWidgets = journalURL == nil
+        snapshotStore = WidgetSnapshotStore(
+            overrideURL: journalURL?.deletingLastPathComponent().appendingPathComponent("snapshot.json")
         )
+        debtCalibration = snapshotStore.read()?.debtCalibration
+        let savedNeed = preferences.object(forKey: Preference.sleepNeed) as? Int
+        manualSleepNeedMinutes = Self.clampNeed(savedNeed ?? SleepMath.defaultNeedMinutes)
+        preferredSleepNeedMode = preferences.string(forKey: Preference.sleepNeedMode)
+            .flatMap(SleepNeedMode.init(rawValue:)) ?? (savedNeed == nil ? .automatic : .manual)
         preferredSourceFilter = preferences.string(forKey: Preference.sourceFilter)
             .flatMap(SleepSourceFilter.init(rawValue:)) ?? .all
         hasCompletedOnboarding = preferences.bool(forKey: Preference.onboarding)
@@ -82,14 +97,25 @@ final class AppModel {
     }
 
     var sleepNeedMinutes: Int {
-        get { preferredSleepNeedMinutes }
+        sleepNeedMode == .automatic ? sleepNeedEstimate.minutes : manualSleepNeedMinutes
+    }
+
+    var sleepNeedMode: SleepNeedMode {
+        get { preferredSleepNeedMode }
         set {
-            let need = Self.clampNeed(newValue)
-            guard need != preferredSleepNeedMinutes else { return }
-            preferredSleepNeedMinutes = need
-            preferences.set(need, forKey: Preference.sleepNeed)
+            guard newValue != preferredSleepNeedMode else { return }
+            preferredSleepNeedMode = newValue
+            preferences.set(newValue.rawValue, forKey: Preference.sleepNeedMode)
             publishWidgetSnapshot()
         }
+    }
+
+    func setManualSleepNeed(_ minutes: Int) {
+        let need = Self.clampNeed(minutes)
+        guard need != manualSleepNeedMinutes else { return }
+        manualSleepNeedMinutes = need
+        preferences.set(need, forKey: Preference.sleepNeed)
+        publishWidgetSnapshot()
     }
 
     var sourceFilter: SleepSourceFilter {
@@ -116,12 +142,34 @@ final class AppModel {
             }
     }
 
-    var debtMinutes: Int {
-        SleepMath.sleepDebt(nights.map(\.night), needMinutes: sleepNeedMinutes)
+    var homeMetrics: HomeMetrics {
+        HomeMetrics(
+            nights: nights.map(\.night), needMinutes: sleepNeedMinutes, naps: importedNaps,
+            calibration: debtCalibration, calendar: Self.localCalendar
+        )
     }
 
+    var debtMinutes: Int { homeMetrics.debtMinutes }
+
     var scheduleWakeMinutes: Int {
-        nights.first?.wakeMinutes ?? SleepMath.defaultWakeMinutes
+        EnergySchedule.typicalWakeMinutes(nights: nights.map(\.night), calendar: Self.localCalendar)
+    }
+
+    func updateDebtCalibration(targetMinutes: Int?) throws {
+        guard canPublishWidgetSnapshot else { throw JournalError.calibrationNotReady }
+        let records = nights.map(\.night)
+        let calibration = targetMinutes.map {
+            SleepDebtCalibration(
+                targetMinutes: $0, date: .now, nights: records, needMinutes: sleepNeedMinutes,
+                naps: importedNaps, calendar: Self.localCalendar
+            )
+        }
+        do {
+            try writeWidgetSnapshot(nights: records, calibration: calibration)
+            debtCalibration = calibration
+        } catch {
+            throw JournalError.writeFailed
+        }
     }
 
     var isHealthAvailable: Bool { health.isAvailable }
@@ -314,8 +362,11 @@ final class AppModel {
 
     private func updateImportedNights() {
         let calendar = Self.localCalendar
-        importedNights = SleepImport.nights(from: healthSamples, filter: sourceFilter, calendar: calendar)
-        importedSources = SleepImport.sources(from: healthSamples, filter: sourceFilter, calendar: calendar)
+        let history = SleepImport.history(from: healthSamples, filter: sourceFilter, calendar: calendar)
+        importedNights = history.nights
+        importedSources = history.sources
+        importedNaps = history.naps
+        sleepNeedEstimate = SleepNeedEstimate(nights: history.nights, endingAt: .now, calendar: calendar)
     }
 
     private func restoreJournalIfNeeded() {
@@ -342,14 +393,23 @@ final class AppModel {
         publishWidgetSnapshot()
     }
 
+    private var canPublishWidgetSnapshot: Bool {
+        guard journalLoadError == nil, !Task.isCancelled else { return false }
+        // Don't replace a prior Health summary before imported nights are available.
+        return !hasRequestedHealthAccess || checkedHealthThisLaunch || (lastSync == nil && !isSyncing)
+    }
+
     private func publishWidgetSnapshot() {
-        guard publishesWidgetSnapshot, journalLoadError == nil, !Task.isCancelled else { return }
-        // Don't replace a prior Health summary while this launch is still missing imported nights.
-        guard !hasRequestedHealthAccess || checkedHealthThisLaunch || (lastSync == nil && !isSyncing) else { return }
+        guard canPublishWidgetSnapshot else { return }
+        try? writeWidgetSnapshot(nights: nights.map(\.night), calibration: debtCalibration)
+    }
+
+    private func writeWidgetSnapshot(nights: [SleepNight], calibration: SleepDebtCalibration?) throws {
         let snapshot = WidgetSnapshot(
-            nights: nights.map(\.night), needMinutes: sleepNeedMinutes, calendar: Self.localCalendar
+            nights: nights, needMinutes: sleepNeedMinutes, naps: importedNaps, calibration: calibration,
+            calendar: Self.localCalendar
         )
-        if WidgetSnapshotStore.write(snapshot) {
+        if try snapshotStore.write(snapshot), reloadsWidgets {
             WidgetCenter.shared.reloadAllTimelines()
         }
     }
@@ -370,6 +430,7 @@ private enum JournalError: LocalizedError {
     case invalidTimes
     case readFailed
     case writeFailed
+    case calibrationNotReady
 
     var errorDescription: String? {
         switch self {
@@ -377,6 +438,7 @@ private enum JournalError: LocalizedError {
         case .invalidTimes: "Bedtime and wake time must be different."
         case .readFailed: "Your sleep journal couldn’t be opened. Unlock your device and try again."
         case .writeFailed: "Your change couldn’t be saved. Please try again."
+        case .calibrationNotReady: "Sync your sleep data before changing calibration."
         }
     }
 }

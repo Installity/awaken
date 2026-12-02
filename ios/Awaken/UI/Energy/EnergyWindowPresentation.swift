@@ -42,7 +42,7 @@ extension EnergyCurve.Kind {
         case .caffeineCutoff: "Last caffeine"
         case .eveningPeak: "Evening peak"
         case .windDown: "Wind-down"
-        case .bedtime: "Bedtime"
+        case .melatonin: "Melatonin window"
         case .overnight: "Sleep window"
         }
     }
@@ -64,7 +64,7 @@ extension EnergyCurve.Kind {
 
     var tint: Color {
         switch self {
-        case .grogginess, .windDown, .bedtime, .overnight: NightPalette.lavender
+        case .grogginess, .windDown, .melatonin, .overnight: NightPalette.lavender
         case .morningLight, .caffeineCutoff: NightPalette.amber
         case .morningPeak: NightPalette.sky
         case .afternoonDip: NightPalette.coral
@@ -81,7 +81,7 @@ extension EnergyCurve.Kind {
         case .caffeineCutoff: "cup.and.saucer"
         case .eveningPeak: "bolt"
         case .windDown: "moon.haze"
-        case .bedtime, .overnight: "moon.stars"
+        case .melatonin, .overnight: "moon.stars"
         }
     }
 
@@ -101,7 +101,9 @@ extension EnergyCurve.Kind {
             "Use this second lift for a creative project, errands, or movement you enjoy. You don't have to fill the whole window."
         case .windDown:
             "Dim the lights and pick one quiet cue to end the day: a shower, reading, or jotting down tomorrow's first task."
-        case .bedtime, .overnight:
+        case .melatonin:
+            "An estimated time to settle into sleep, based on your usual wake time and sleep need."
+        case .overnight:
             "This is the sleep opportunity that matches your wake time and sleep goal. Give yourself a dark, quiet space and a little time to settle."
         }
     }
