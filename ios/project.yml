@@ -17,7 +17,7 @@ targets:
     type: application
     platform: iOS
     sources:
-      - Awaken
+      - path: Awaken
       - WidgetShared
     dependencies:
       - package: AwakenCore

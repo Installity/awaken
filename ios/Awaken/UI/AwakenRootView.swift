@@ -4,17 +4,17 @@ struct AwakenRootView: View {
     let model: AppModel
 
     @Environment(\.scenePhase) private var scenePhase
-    @State private var selectedTab = Tab.home
+    @State private var selectedTab = Tab.sleep
     @State private var triedConnecting = false
 
     private enum Tab: Hashable {
-        case home, log, schedule, settings
+        case sleep, energy, log, settings
 
         init?(url: URL) {
             guard url.scheme?.lowercased() == "awaken", url.path.isEmpty || url.path == "/" else { return nil }
             switch url.host?.lowercased() {
-            case "home": self = .home
-            case "schedule": self = .schedule
+            case "home": self = .sleep
+            case "schedule": self = .energy
             default: return nil
             }
         }
@@ -52,10 +52,22 @@ struct AwakenRootView: View {
 
     private var tabs: some View {
         TabView(selection: $selectedTab) {
-            HomeView(model: model, openJournal: { selectedTab = .log }, openSchedule: { selectedTab = .schedule })
-                .nightTabBar()
-                .tabItem { Label("Home", systemImage: "house") }
-                .tag(Tab.home)
+            SleepHomeView(
+                model: model,
+                openLog: { selectedTab = .log },
+                openEnergy: { selectedTab = .energy },
+                openSettings: { selectedTab = .settings }
+            )
+            .nightTabBar()
+            .tabItem { Label("Sleep", systemImage: "moon.stars") }
+            .tag(Tab.sleep)
+
+            ScheduleView(
+                wake: model.scheduleWakeMinutes, need: model.sleepNeedMinutes, isEstimate: model.nights.isEmpty
+            )
+            .nightTabBar()
+            .tabItem { Label("Energy", systemImage: "waveform.path") }
+            .tag(Tab.energy)
 
             JournalView(
                 nights: model.nights,
@@ -66,13 +78,6 @@ struct AwakenRootView: View {
             .nightTabBar()
             .tabItem { Label("Log", systemImage: "book.closed") }
             .tag(Tab.log)
-
-            ScheduleView(
-                wake: model.scheduleWakeMinutes, need: model.sleepNeedMinutes, isEstimate: model.nights.isEmpty
-            )
-            .nightTabBar()
-            .tabItem { Label("Schedule", systemImage: "waveform.path") }
-            .tag(Tab.schedule)
 
             SettingsView(model: model)
                 .nightTabBar()

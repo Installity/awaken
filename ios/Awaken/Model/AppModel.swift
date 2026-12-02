@@ -4,7 +4,7 @@ import Observation
 import WidgetKit
 
 struct AppJournalNight: Identifiable {
-    fileprivate let night: SleepNight
+    let night: SleepNight
     let isManual: Bool
     let sources: [SleepSourceKind]
 
