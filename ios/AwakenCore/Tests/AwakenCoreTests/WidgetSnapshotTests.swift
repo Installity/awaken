@@ -36,10 +36,12 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(active.upcoming.map(\.start), [date(2, 14), date(2, 17)])
         XCTAssertEqual(active.caffeineCutoff, date(2, 15))
         XCTAssertEqual(active.bedtime, date(2, 23))
+        XCTAssertEqual(active.nextWake, date(3, 7))
 
         let gap = snapshot.rhythm(at: date(2, 12), calendar: calendar)
         XCTAssertNil(gap.current)
         XCTAssertEqual(gap.upcoming.first?.start, date(2, 14))
+        XCTAssertEqual(snapshot.rhythm(at: date(2, 6), calendar: calendar).nextWake, date(2, 7))
 
         let afterBedtime = snapshot.rhythm(at: date(2, 23, 30), calendar: calendar)
         XCTAssertEqual(afterBedtime.upcoming.map(\.start), [date(3, 7), date(3, 9)])
@@ -117,6 +119,42 @@ final class WidgetSnapshotTests: XCTestCase {
         let after = WidgetTimeline(snapshot: snapshot, now: secondWake, calendar: calendar)
         XCTAssertEqual(after.refreshDate, date(2, month: 11))
         XCTAssertEqual(after.refreshDate.timeIntervalSince(date(1, month: 11)), 25 * 3600)
+    }
+
+    func testEnergyAxisAlignsPhaseLabelsWithTheirScheduleMidpoints() {
+        let snapshot = WidgetSnapshot.sample
+        let axis = WidgetEnergyAxis(wakeMinutes: snapshot.wakeMinutes)
+        XCTAssertEqual(axis.labelPositions(minimumGap: 0), [450, 720, 900])
+        let windows = [snapshot.schedule.morningPeak, snapshot.schedule.afternoonDip, snapshot.schedule.eveningPeak]
+        XCTAssertEqual(WidgetEnergyAxis.bands.map(\.kind), [.morningPeak, .afternoonDip, .eveningPeak])
+        for (band, window) in zip(WidgetEnergyAxis.bands, windows) {
+            XCTAssertEqual(axis.position(afterWake: band.offsets.startMinute), axis.position(clockMinute: window.startMinute))
+            XCTAssertEqual(axis.position(afterWake: band.offsets.endMinute), axis.position(clockMinute: window.endMinute))
+            let position = axis.position(afterWake: band.midpoint)
+            XCTAssertEqual(position, axis.position(clockMinute: (window.startMinute + window.endMinute) / 2))
+            XCTAssertEqual(axis.wakeOffset(at: position), band.midpoint)
+        }
+    }
+
+    func testEnergyAxisWrapsPhasesAcrossTheDisplayBoundary() {
+        let axis = WidgetEnergyAxis(wakeMinutes: 23 * 60)
+        let morning = WidgetEnergyAxis.bands[0]
+        XCTAssertEqual(axis.position(afterWake: morning.offsets.startMinute), 22 * 60)
+        XCTAssertEqual(axis.position(afterWake: morning.offsets.endMinute), 60)
+        XCTAssertEqual(axis.position(afterWake: morning.midpoint), 23 * 60 + 30)
+        XCTAssertEqual(axis.position(clockMinute: 3 * 60), 0)
+        XCTAssertEqual(axis.wakeOffset(at: 0), axis.wakeOffset(at: SleepMath.dayMinutes))
+    }
+
+    func testEnergyAxisKeepsLabelsApartNearBothEnds() {
+        for wake in [395, 705, 765, 900, 1080, 1380] {
+            let positions = WidgetEnergyAxis(wakeMinutes: wake).labelPositions(minimumGap: 250)
+            XCTAssertEqual(positions.count, 3)
+            let sorted = positions.sorted()
+            XCTAssertTrue(sorted.allSatisfy { (0...SleepMath.dayMinutes).contains($0) })
+            XCTAssertGreaterThanOrEqual(sorted[1] - sorted[0], 250)
+            XCTAssertGreaterThanOrEqual(sorted[2] - sorted[1], 250)
+        }
     }
 
     private func makeSnapshot(wakeMinutes: Int) -> WidgetSnapshot {

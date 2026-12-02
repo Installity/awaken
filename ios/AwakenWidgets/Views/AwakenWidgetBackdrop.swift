@@ -61,3 +61,34 @@ struct WidgetColors {
         }
     }
 }
+
+struct WidgetNightPanel: View {
+    let colors: WidgetColors
+
+    var body: some View {
+        if colors.usesBackdrop {
+            ZStack {
+                RadialGradient(
+                    colors: [WidgetColors.lavender.opacity(0.25), WidgetColors.canvas.opacity(0.42)],
+                    center: .center, startRadius: 1, endRadius: 82
+                )
+                Canvas { context, size in
+                    var seed: UInt64 = 91
+                    func coordinate() -> CGFloat {
+                        seed = seed &* 6364136223846793005 &+ 1
+                        return CGFloat(seed >> 48) / 65536
+                    }
+                    for _ in 0..<54 {
+                        let x = coordinate() * size.width
+                        let y = coordinate() * size.height
+                        let diameter = 0.45 + coordinate() * 1.15
+                        let star = CGRect(x: x, y: y, width: diameter, height: diameter)
+                        context.fill(Path(ellipseIn: star), with: .color(colors.sky.opacity(0.18 + Double(diameter) * 0.15)))
+                    }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 13))
+            .accessibilityHidden(true)
+        }
+    }
+}
