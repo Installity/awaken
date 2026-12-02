@@ -68,56 +68,142 @@ struct ScheduleView: View {
     let need: Int
     let isEstimate: Bool
 
+    @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var day = Day.today
+    @State private var selectedWindow: EnergyCurve.Window?
+
+    private enum Day: Hashable {
+        case today, tomorrow
+    }
+
     var body: some View {
-        AwakenPage {
-            AwakenHeading(
-                kicker: "Daily rhythm",
-                title: "Energy schedule",
-                detail: "Find time for focus, lighter work, and a slower finish."
-            )
-            let rhythm = Rhythm(wake: wake, need: need, isEstimate: isEstimate)
-            TimelineView(.everyMinute) { context in
-                let elapsed = rhythm.elapsed(at: context.date)
-                VStack(alignment: .leading, spacing: 17) {
-                    RhythmChartCard(rhythm: rhythm, elapsed: elapsed, overview: false)
-
-                    Text("Your windows")
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(NightPalette.ink)
-                        .accessibilityAddTraits(.isHeader)
-
-                    VStack(spacing: 9) {
-                        ForEach(rhythm.windows) { window in
-                            windowCard(window, rhythm: rhythm, elapsed: elapsed)
+        Group {
+            if isEstimate {
+                AwakenPage {
+                    AwakenHeading(kicker: "Daily rhythm", title: "Energy",
+                                  detail: "Find the focus and slower moments in your day.")
+                    ContentUnavailableView(
+                        "Your day starts with sleep", systemImage: "moon.stars",
+                        description: Text("Add a night in Log or import sleep from Apple Health in Settings to see your energy timeline.")
+                    )
+                    .accessibilityIdentifier("energy-empty")
+                    .awakenCard()
+                }
+            } else {
+                let curve = EnergyCurve(schedule: EnergySchedule(wakeMinutes: wake, needMinutes: need))
+                let clock = EnergyClock(locale: locale)
+                let points = curve.samples()
+                TimelineView(.everyMinute) { context in
+                    let minute = Self.minute(at: context.date)
+                    VStack(spacing: 0) {
+                        header(curve: curve, clock: clock, minute: minute)
+                        Divider().overlay(NightPalette.line)
+                        ScrollViewReader { proxy in
+                            ScrollView {
+                                EnergyTimeline(
+                                    curve: curve, points: points, clock: clock,
+                                    now: day == .today ? minute : nil
+                                ) { selectedWindow = $0 }
+                                .frame(maxWidth: 560)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 10)
+                                .frame(maxWidth: .infinity)
+                            }
+                            .accessibilityIdentifier("energy-scroll")
+                            .task(id: day) {
+                                await Task.yield()
+                                guard !Task.isCancelled else { return }
+                                // Reposition only on entry or day changes, not on each clock tick.
+                                if day == .today {
+                                    proxy.scrollTo(EnergyTimeline.ScrollTarget.now, anchor: .center)
+                                } else {
+                                    proxy.scrollTo(EnergyTimeline.ScrollTarget.wake, anchor: .top)
+                                }
+                            }
                         }
                     }
+                    .sheet(item: $selectedWindow) { window in
+                        EnergyWindowSheet(window: window, curve: curve, clock: clock)
+                    }
                 }
+                .background { NightSky() }
             }
         }
     }
 
-    private func windowCard(_ window: RhythmWindow, rhythm: Rhythm, elapsed: Int) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            AwakenTile(icon: window.icon, tint: window.tint)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(window.title).font(.subheadline.weight(.semibold)).foregroundStyle(NightPalette.ink)
-                Text(rhythm.timeRange(for: window))
-                    .font(.footnote.monospacedDigit().weight(.semibold))
-                    .foregroundStyle(window.tint)
-                if window.isActive(at: elapsed) {
-                    Label("Active now", systemImage: "circle.fill")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(NightPalette.mint)
+    private func header(curve: EnergyCurve, clock: EnergyClock, minute: Int) -> some View {
+        VStack(alignment: .leading, spacing: 11) {
+            if typeSize.isAccessibilitySize {
+                title
+                dayPicker
+            } else {
+                HStack {
+                    title
+                    Spacer(minLength: 8)
+                    dayPicker.frame(width: 170)
                 }
-                Text(window.hint)
-                    .font(.footnote)
+            }
+
+            if day == .today {
+                let current = curve.currentWindow(at: minute)
+                let next = curve.nextWindow(after: minute)
+                VStack(alignment: .leading, spacing: 4) {
+                    if let current {
+                        Text("\(current.id.title) until \(clock.time(curve.minute(of: current.endOffset)))")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(current.id.tint)
+                    } else {
+                        Text("Between energy windows")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    Text("Next: \(next.id.title) at \(clock.time(curve.minute(of: next.startOffset)))")
+                        .font(.footnote)
+                        .foregroundStyle(NightPalette.quiet)
+                }
+                .accessibilityElement(children: .combine)
+            } else {
+                Text("Forecast based on waking at \(clock.time(curve.schedule.wakeMinutes)).")
+                    .font(.subheadline)
                     .foregroundStyle(NightPalette.quiet)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .awakenCard()
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("rhythm-\(window.id.rawValue)")
+        .frame(maxWidth: 532, alignment: .leading)
+        .padding(.horizontal, 18)
+        .padding(.top, 12)
+        .padding(.bottom, 13)
+        .frame(maxWidth: .infinity)
+        .background(NightPalette.canvas.opacity(0.75))
+    }
+
+    private var title: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            AwakenKicker(text: "Daily rhythm")
+            Text("Energy")
+                .font(.largeTitle.bold())
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("energy-chart")
+        }
+    }
+
+    private var dayPicker: some View {
+        Picker("Forecast day", selection: $day) {
+            Text("Today").tag(Day.today)
+            Text("Tomorrow").tag(Day.tomorrow)
+        }
+        .pickerStyle(.segmented)
+    }
+
+    private static func minute(at date: Date) -> Int {
+        #if DEBUG && targetEnvironment(simulator)
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("--ui-testing"),
+           let index = arguments.firstIndex(of: "--energy-test-minute"),
+           let value = arguments.dropFirst(index + 1).first.flatMap(Int.init) {
+            return SleepMath.wrapTime(value)
+        }
+        #endif
+        return SleepMath.minutesSinceMidnight(date)
     }
 }
 

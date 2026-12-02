@@ -18,6 +18,10 @@ targets:
     platform: iOS
     sources:
       - path: Awaken
+        excludes:
+          - UI/Energy
+      - path: Awaken/UI/Energy
+        group: Awaken/UI
       - WidgetShared
     dependencies:
       - package: AwakenCore

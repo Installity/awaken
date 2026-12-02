@@ -98,6 +98,56 @@ final class AwakenUITests: XCTestCase {
     }
 
     @MainActor
+    func testEnergyTimeline() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing", UUID().uuidString, "--energy-test-minute", "874"]
+        app.launch()
+
+        let skip = app.buttons["skip-health"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 10))
+        skip.tap()
+
+        let energy = app.tabBars.buttons.matching(NSPredicate(format: "label IN %@", ["Energy", "Schedule"])).firstMatch
+        energy.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["energy-empty"].waitForExistence(timeout: 5))
+        capture("Energy-empty", app)
+
+        app.tabBars.buttons["Log"].tap()
+        app.buttons["add-night"].tap()
+        app.buttons["save-night"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["journal-night"].waitForExistence(timeout: 5))
+
+        energy.tap()
+        let now = app.descendants(matching: .any)["energy-now"]
+        let scroll = app.scrollViews["energy-scroll"]
+        XCTAssertTrue(now.waitForExistence(timeout: 5))
+        XCTAssertTrue(scroll.frame.contains(now.frame), "The timeline should open scrolled to now")
+
+        let peak = app.buttons["energy-morningPeak"]
+        let dip = app.buttons["energy-afternoonDip"]
+        XCTAssertTrue(peak.isHittable)
+        XCTAssertTrue(dip.isHittable)
+        capture("Energy-now-peak-dip", app)
+
+        dip.tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Afternoon dip"].exists)
+        capture("Energy-dip-tip", app)
+        app.buttons["Done"].tap()
+
+        app.buttons["Tomorrow"].tap()
+        XCTAssertFalse(now.exists)
+        XCTAssertTrue(app.buttons["energy-morningLight"].isHittable)
+        capture("Energy-tomorrow", app)
+
+        app.buttons["Today"].tap()
+        scroll.swipeUp()
+        XCTAssertTrue(app.buttons["energy-eveningPeak"].isHittable)
+        capture("Energy-evening", app)
+    }
+
+    @MainActor
     private func capture(_ name: String, _ app: XCUIApplication) {
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = name
