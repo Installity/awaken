@@ -26,6 +26,26 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(Set(fields.keys), ["nightCount", "debtMinutes", "schedule"])
     }
 
+    func testSnapshotReadsBeforeAndAfterCalibrationFieldWasAdded() throws {
+        struct PreviousSnapshot: Decodable {
+            let nightCount: Int
+            let debtMinutes: Int
+            let schedule: EnergySchedule
+        }
+
+        let previous = Data(#"{"nightCount":14,"debtMinutes":750,"schedule":{"wakeMinutes":420,"needMinutes":480}}"#.utf8)
+        let upgraded = try JSONDecoder().decode(WidgetSnapshot.self, from: previous)
+        XCTAssertEqual(upgraded.debtMinutes, 750)
+        XCTAssertNil(upgraded.debtCalibration)
+
+        let calibration = SleepDebtCalibration(targetMinutes: 630, date: date(2), nights: [], calendar: calendar)
+        let current = WidgetSnapshot(nights: [], calibration: calibration, calendar: calendar)
+        let rolledBack = try JSONDecoder().decode(PreviousSnapshot.self, from: JSONEncoder().encode(current))
+        XCTAssertEqual(rolledBack.nightCount, current.nightCount)
+        XCTAssertEqual(rolledBack.debtMinutes, current.debtMinutes)
+        XCTAssertEqual(rolledBack.schedule, current.schedule)
+    }
+
     func testWindowBoundariesAndGapChooseCurrentAndUpcoming() {
         let snapshot = WidgetSnapshot.sample
         let active = snapshot.rhythm(at: date(2, 9), calendar: calendar)

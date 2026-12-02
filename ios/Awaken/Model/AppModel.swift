@@ -345,7 +345,7 @@ final class AppModel {
     private func importHealthSleep() async {
         do {
             try Task.checkCancellation()
-            let samples = try await health.sleepSamples(endingBy: .now, calendar: Self.localCalendar)
+            let samples = try await health.sleepSamples(endingBy: .now)
             try Task.checkCancellation()
             healthSamples = samples
             updateImportedNights()

@@ -90,6 +90,14 @@ final class SleepModelTests: XCTestCase {
         XCTAssertEqual(old.minutes, 480)
     }
 
+    func testOlderImportedNightsDoNotChangeTheNeedEstimate() {
+        let recent = (370...385).map { night($0, $0.isMultiple(of: 4) ? 540 : 405) }
+        let older = (1...20).map { night($0, $0.isMultiple(of: 4) ? 680 : 550) }
+        let estimate = SleepNeedEstimate(nights: older + recent, endingAt: date(385), calendar: calendar)
+        XCTAssertEqual(estimate.minutes, 540)
+        XCTAssertFalse(estimate.isFallback)
+    }
+
     func testTypicalWakeIgnoresLatestOutlierAndHandlesMidnight() {
         let times = [1430, 0, 10, 720]
         let nights = times.enumerated().map { night($0.offset + 1, 480, wake: $0.element) }
