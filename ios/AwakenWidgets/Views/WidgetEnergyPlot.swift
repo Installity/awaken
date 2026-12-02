@@ -6,51 +6,89 @@ struct WidgetEnergyPlot: View {
     let wake: Int
     let elapsed: Int
     let current: WidgetLayoutWindow?
-    let upcoming: [WidgetLayoutWindow]
     let colors: WidgetColors
+    let compact: Bool
 
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .caption2) private var markerHeight: CGFloat = 15
+    @Environment(\.locale) private var locale
+    @ScaledMetric(relativeTo: .caption2) private var labelSize: CGFloat = 10
 
     private static let day = SleepMath.dayMinutes
-    private static let landmarks: [(minute: Int, level: CGFloat)] = [
-        (0, 0.72), (75, 0.65), (215, 0.21), (305, 0.31), (480, 0.65),
-        (660, 0.32), (775, 0.44), (1010, 0.87), (1210, 0.92), (1440, 0.72)
+    private static let firstClockMinute = 3 * 60
+    private static let labeledHours = [6, 10, 14, 18, 22]
+    // These phases have fixed wake-relative offsets, independent of sleep need.
+    private static let offsets = EnergySchedule.Offsets(needMinutes: SleepMath.defaultNeedMinutes)
+    private static let bands: [(kind: WidgetLayoutWindow.Kind, window: EnergySchedule.Window)] = [
+        (.morningPeak, offsets.morningPeak), (.afternoonDip, offsets.afternoonDip),
+        (.eveningPeak, offsets.eveningPeak),
     ]
+    private static let landmarks: [(minute: Int, level: CGFloat)] = {
+        func phase(_ window: EnergySchedule.Window, edge: CGFloat, center: CGFloat) -> [(Int, CGFloat)] {
+            [
+                (window.startMinute, edge),
+                ((window.startMinute + window.endMinute) / 2, center),
+                (window.endMinute, edge),
+            ]
+        }
 
-    private var minute: Int { min(Self.day, max(0, elapsed)) }
-    private var clock: String { SleepMath.formatTime(wake + minute) }
+        return [(0, 0.72), (offsets.grogginess.endMinute / 2, 0.78)]
+            + phase(offsets.morningPeak, edge: 0.35, center: 0.21)
+            + phase(offsets.afternoonDip, edge: 0.56, center: 0.68)
+            + phase(offsets.eveningPeak, edge: 0.35, center: 0.24)
+            + [(1010, 0.87), (1210, 0.92), (day, 0.72)]
+    }()
+
+    init(
+        wake: Int,
+        elapsed: Int,
+        current: WidgetLayoutWindow?,
+        upcoming _: [WidgetLayoutWindow],
+        colors: WidgetColors,
+        compact: Bool = false
+    ) {
+        self.wake = wake
+        self.elapsed = elapsed
+        self.current = current
+        self.colors = colors
+        self.compact = compact
+    }
+
+    private var minute: Int { SleepMath.wrapTime(elapsed) }
+    private var clockStyle: Date.FormatStyle {
+        Date.FormatStyle(locale: locale, timeZone: .gmt)
+    }
 
     var body: some View {
-        VStack(spacing: 4) {
-            GeometryReader { geometry in
-                let width = max(0, geometry.size.width - 10)
-                let headroom = min(markerHeight, geometry.size.height / 2)
-                let markerHalfWidth = min(21, geometry.size.width / 2)
-                Canvas { context, size in
-                    draw(in: context, width: width, top: headroom, bottom: size.height - 3)
+        GeometryReader { geometry in
+            let frame = PlotFrame(size: geometry.size)
+            let fontSize = min(labelSize, compact ? 10 : 12, frame.height / 11)
+            ZStack {
+                Canvas { context, _ in
+                    draw(in: context, frame: frame)
                 }
-                WidgetKicker("Now", color: colors.sky)
-                    .frame(width: markerHalfWidth * 2, height: headroom)
-                    .position(
-                        x: min(max(markerHalfWidth, x(minute, width: width)), geometry.size.width - markerHalfWidth),
-                        y: headroom / 2
-                    )
-                    .widgetAccentable()
-            }
-            .frame(minHeight: 42)
-
-            HStack(spacing: 0) {
-                let ticks = typeSize.isAccessibilitySize ? [0, 720, 1440] : [0, 360, 720, 1080, 1440]
-                ForEach(ticks, id: \.self) { offset in
-                    if offset != 0 { Spacer(minLength: 4) }
-                    Text(SleepMath.formatTime(wake + offset))
-                        .font(.caption2.monospacedDigit())
+                ForEach(Self.labeledHours, id: \.self) { hour in
+                    let style = clockStyle.hour(.defaultDigits(amPM: .narrow))
+                    let label = clockDate(hour * 60).formatted(style).filter { !$0.isWhitespace }
+                    Text(label)
+                        .font(.system(size: fontSize, weight: .medium).monospacedDigit())
                         .foregroundStyle(colors.quiet)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.55)
+                        .minimumScaleFactor(0.5)
+                        .frame(width: frame.axisWidth, alignment: .trailing)
+                        .position(x: frame.axisWidth / 2, y: frame.y(offset(for: hour * 60)))
+                }
+                ForEach(Self.bands.indices, id: \.self) { index in
+                    let band = Self.bands[index]
+                    let center = (band.window.startMinute + band.window.endMinute) / 2
+                    Text(band.kind == .afternoonDip ? "Dip" : "Peak")
+                        .font(.system(size: fontSize, weight: .semibold))
+                        .foregroundStyle(colors.tint(band.kind))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .frame(width: frame.tagWidth)
+                        .position(x: frame.tagX, y: frame.y(offset(for: wake + center)))
                 }
             }
+            .clipped()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Estimated energy over 24 hours")
@@ -58,101 +96,89 @@ struct WidgetEnergyPlot: View {
     }
 
     private var description: Text {
-        let wakeTime = SleepMath.formatTime(wake)
+        let format = clockStyle.hour().minute()
+        let wakeTime = clockDate(wake).formatted(format)
+        let now = clockDate(wake + minute).formatted(format)
+        var spoken = Text("Wake at \(wakeTime). Now \(now).")
         if let current {
-            return Text("Wake at \(wakeTime). Now \(clock), \(Text(current.kind.title)).")
+            spoken = Text("Wake at \(wakeTime). Now \(now), \(Text(current.kind.title)).")
         }
-        return Text("Wake at \(wakeTime). Now \(clock).")
+        for (kind, band) in Self.bands {
+            let start = clockDate(wake + band.startMinute).formatted(format)
+            let end = clockDate(wake + band.endMinute).formatted(format)
+            spoken = Text("\(spoken) \(Text(kind.title)) from \(start) to \(end).")
+        }
+        return spoken
     }
 
-    private func x(_ minute: Int, width: CGFloat) -> CGFloat {
-        5 + width * CGFloat(minute) / CGFloat(Self.day)
+    private func clockDate(_ minute: Int) -> Date {
+        // Use nominal clock minutes so DST doesn't move labels or the plot's fixed axis.
+        Date(timeIntervalSinceReferenceDate: Double(SleepMath.wrapTime(minute) * 60))
     }
 
-    private func draw(in context: GraphicsContext, width: CGFloat, top: CGFloat, bottom: CGFloat) {
-        guard width > 0, bottom > top else { return }
-        func position(_ minute: Int) -> CGFloat { x(minute, width: width) }
-        func y(_ level: CGFloat) -> CGFloat { top + (bottom - top) * level }
+    private func offset(for clockMinute: Int) -> Int {
+        SleepMath.wrapTime(clockMinute - Self.firstClockMinute)
+    }
 
+    private func draw(in context: GraphicsContext, frame: PlotFrame) {
+        guard frame.height > 0, frame.plotWidth > 0 else { return }
         let grid = Path { path in
-            for level in [0.0, 0.33, 0.67, 1.0] {
-                path.move(to: CGPoint(x: position(0), y: y(level)))
-                path.addLine(to: CGPoint(x: position(Self.day), y: y(level)))
-            }
-            for offset in stride(from: 0, through: Self.day, by: 360) {
-                path.move(to: CGPoint(x: position(offset), y: top))
-                path.addLine(to: CGPoint(x: position(offset), y: bottom))
+            for hour in stride(from: 0, to: 24, by: 2) {
+                let y = frame.y(offset(for: hour * 60))
+                path.move(to: CGPoint(x: frame.leading - 2, y: y))
+                path.addLine(to: CGPoint(x: frame.leading + (Self.labeledHours.contains(hour) ? 2 : 1), y: y))
             }
         }
-        context.stroke(grid, with: .color(colors.line), lineWidth: 1)
+        context.stroke(grid, with: .color(colors.quiet.opacity(0.42)), lineWidth: 1)
 
-        func offset(_ date: Date) -> Int {
-            SleepMath.wrapTime(SleepMath.minutesSinceMidnight(date) - wake)
-        }
-
-        func shade(_ from: Int, _ to: Int, color: Color, active: Bool) {
+        func shade(from: Int, to: Int, color: Color) {
             guard from < to else { return }
-            let bandTop = active ? top : y(0.42)
-            let bounds = CGRect(
-                x: position(from), y: bandTop, width: position(to) - position(from), height: bottom - bandTop
-            )
-            let band = Path(roundedRect: bounds, cornerRadius: 3)
-            context.fill(band, with: .color(color.opacity(active ? 0.24 : 0.14)))
+            let y = frame.y(from)
+            let band = CGRect(x: frame.leading, y: y, width: frame.plotWidth, height: frame.y(to) - y)
+            context.fill(Path(roundedRect: band, cornerRadius: 3), with: .color(color))
         }
 
-        for window in upcoming.prefix(2) {
-            let start = offset(window.start)
-            let duration = SleepMath.wrapTime(offset(window.end) - start)
-            // Don't paint tomorrow's windows in the already elapsed part of this chart.
-            if start >= minute {
-                shade(start, min(start + duration, Self.day), color: colors.tint(window.kind), active: false)
-            }
-        }
-        if let current {
-            let start = offset(current.start)
-            let end = offset(current.end)
-            let tint = colors.tint(current.kind)
-            if start <= end {
-                shade(start, end, color: tint, active: true)
-            } else {
-                shade(start, Self.day, color: tint, active: true)
-                shade(0, end, color: tint, active: true)
-            }
+        for (kind, band) in Self.bands {
+            let start = offset(for: wake + band.startMinute)
+            let end = start + band.endMinute - band.startMinute
+            let active = band.startMinute <= minute && minute < band.endMinute
+            let tint = colors.tint(kind).opacity(active ? 0.19 : 0.10)
+            shade(from: start, to: min(end, Self.day), color: tint)
+            shade(from: 0, to: max(0, end - Self.day), color: tint)
         }
 
         let curve = Path { path in
-            path.move(to: CGPoint(x: position(0), y: y(Self.landmarks[0].level)))
-            for (start, end) in zip(Self.landmarks, Self.landmarks.dropFirst()) {
-                let step = (position(end.minute) - position(start.minute)) / 3
-                path.addCurve(
-                    to: CGPoint(x: position(end.minute), y: y(end.level)),
-                    control1: CGPoint(x: position(start.minute) + step, y: y(start.level)),
-                    control2: CGPoint(x: position(end.minute) - step, y: y(end.level))
-                )
+            // The 10-minute step is at most ~2 pt tall, including in the large widget.
+            for time in stride(from: 0, through: Self.day, by: 10) {
+                let wakeOffset = SleepMath.wrapTime(Self.firstClockMinute + time - wake)
+                let point = CGPoint(x: frame.x(level(at: wakeOffset)), y: frame.y(time))
+                if time == 0 {
+                    path.move(to: point)
+                } else {
+                    path.addLine(to: point)
+                }
             }
         }
-
-        var fill = curve
-        fill.addLine(to: CGPoint(x: position(Self.day), y: bottom))
-        fill.addLine(to: CGPoint(x: position(0), y: bottom))
-        fill.closeSubpath()
-        context.fill(fill, with: .linearGradient(
-            Gradient(colors: [colors.lavender.opacity(0.28), colors.sky.opacity(0.03)]),
-            startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: bottom)
-        ))
         context.stroke(curve, with: .linearGradient(
-            Gradient(colors: [colors.lavender, colors.sky, colors.mint]),
-            startPoint: CGPoint(x: position(0), y: 0), endPoint: CGPoint(x: position(Self.day), y: 0)
-        ), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            Gradient(stops: [
+                .init(color: colors.lavender, location: 0.18),
+                .init(color: colors.tint(.afternoonDip), location: 0.6),
+                .init(color: colors.amber, location: 0.8),
+            ]),
+            startPoint: CGPoint(x: frame.x(1), y: 0),
+            endPoint: CGPoint(x: frame.x(0), y: 0)
+        ), style: StrokeStyle(lineWidth: compact ? 2.5 : 3.5, lineCap: .round, lineJoin: .round))
 
-        let mark = position(minute)
+        let mark = CGPoint(x: frame.x(level(at: minute)), y: frame.y(offset(for: wake + minute)))
         let guide = Path { path in
-            path.move(to: CGPoint(x: mark, y: top))
-            path.addLine(to: CGPoint(x: mark, y: bottom))
+            let length: CGFloat = compact ? 7 : 11
+            path.move(to: CGPoint(x: max(frame.leading, mark.x - length), y: mark.y))
+            path.addLine(to: CGPoint(x: min(frame.trailing, mark.x + length), y: mark.y))
         }
-        context.stroke(guide, with: .color(colors.ink.opacity(0.78)), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-        let dot = Path(ellipseIn: CGRect(x: mark - 3, y: y(level(at: minute)) - 3, width: 6, height: 6))
-        context.fill(dot, with: .color(colors.ink))
+        context.stroke(guide, with: .color(colors.ink.opacity(0.85)), style: StrokeStyle(lineWidth: 1, lineCap: .round))
+        let radius: CGFloat = compact ? 2.5 : 3
+        let dot = CGRect(x: mark.x - radius, y: mark.y - radius, width: radius * 2, height: radius * 2)
+        context.fill(Path(ellipseIn: dot), with: .color(colors.ink))
     }
 
     private func level(at minute: Int) -> CGFloat {
@@ -160,6 +186,26 @@ struct WidgetEnergyPlot: View {
             let t = CGFloat(minute - start.minute) / CGFloat(end.minute - start.minute)
             return start.level + (end.level - start.level) * t * t * (3 - 2 * t)
         }
-        return Self.landmarks.last?.level ?? 0.72
+        return 0.72
+    }
+
+    private struct PlotFrame {
+        let size: CGSize
+
+        var height: CGFloat { max(0, size.height - 16) }
+        var axisWidth: CGFloat { size.width * 0.28 }
+        var tagWidth: CGFloat { size.width * 0.29 }
+        var tagX: CGFloat { size.width - tagWidth / 2 }
+        var leading: CGFloat { axisWidth + 5 }
+        var trailing: CGFloat { size.width - tagWidth - 2 }
+        var plotWidth: CGFloat { trailing - leading }
+
+        func x(_ level: CGFloat) -> CGFloat {
+            leading + 2 + max(0, plotWidth - 4) * (1 - level)
+        }
+
+        func y(_ minute: Int) -> CGFloat {
+            (size.height - height) / 2 + height * CGFloat(minute) / CGFloat(SleepMath.dayMinutes)
+        }
     }
 }

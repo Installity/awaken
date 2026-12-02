@@ -29,10 +29,4 @@ struct WidgetLayoutWindow: Sendable {
     let kind: Kind
     let start: Date
     let end: Date
-
-    var range: String { "\(Self.clock(start)) – \(Self.clock(end))" }
-
-    static func clock(_ date: Date) -> String {
-        SleepMath.formatTime(SleepMath.minutesSinceMidnight(date))
-    }
 }

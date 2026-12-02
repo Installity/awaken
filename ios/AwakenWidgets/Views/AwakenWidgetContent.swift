@@ -8,6 +8,7 @@ struct AwakenWidgetContent: View {
 
     @Environment(\.widgetRenderingMode) private var renderingMode
     @Environment(\.showsWidgetContainerBackground) private var showsBackground
+    @Environment(\.locale) private var locale
 
     private static let homeURL = URL(string: "awaken://home")!
     private static let scheduleURL = URL(string: "awaken://schedule")!
@@ -17,185 +18,233 @@ struct AwakenWidgetContent: View {
     }
 
     var body: some View {
-        switch family {
-        case .systemMedium:
-            medium.widgetURL(Self.scheduleURL)
-        case .systemLarge:
-            large.widgetURL(Self.scheduleURL)
-        default:
-            small.widgetURL(Self.homeURL)
+        Group {
+            switch family {
+            case .systemMedium, .systemLarge:
+                rhythmCard(large: family == .systemLarge)
+                    .widgetURL(Self.scheduleURL)
+            default:
+                small.widgetURL(Self.homeURL)
+            }
         }
     }
 
     private var small: some View {
-        VStack(spacing: 3) {
-            WidgetKicker("Sleep debt", color: colors.sky)
+        VStack(spacing: 4) {
+            auroraHeadline
             GeometryReader { geometry in
                 let diameter = max(0, min(geometry.size.width, geometry.size.height))
-                Group {
-                    if diameter < 60 {
-                        let compactDiameter = min(diameter, geometry.size.width * 0.28)
-                        HStack(spacing: 5) {
-                            WidgetDebtRing(progress: debtProgress, colors: colors)
-                                .frame(width: compactDiameter, height: compactDiameter)
-                            debtAmount(.title2)
-                        }
-                    } else {
-                        ZStack {
-                            WidgetDebtRing(progress: debtProgress, colors: colors)
-                                .frame(width: diameter, height: diameter)
-                            debtAmount(.title2)
-                                .frame(maxWidth: diameter * 0.74)
-                        }
-                    }
+                ZStack {
+                    WidgetDebtRing(progress: debtProgress, colors: colors)
+                    // Reserve an inscribed text box clear of the progress stroke.
+                    debtAmount(.title2)
+                        .frame(width: diameter * 0.66, height: diameter * 0.33)
                 }
+                .frame(width: diameter, height: diameter)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            Text(debtStatus)
+            (content.debtMinutes == nil ? Text("Log a night") : Text("Sleep debt · \(Text(debtStatus))"))
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(debtTint)
+                .foregroundStyle(colors.quiet)
                 .lineLimit(1)
-                .minimumScaleFactor(0.55)
+                .minimumScaleFactor(0.5)
         }
+        .padding(3)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { WidgetNightPanel(colors: colors) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Sleep debt")
+        .accessibilityLabel(Text(content.debtMinutes == nil ? "Log a night to see your rhythm" : "Sleep debt"))
         .accessibilityValue(debtDescription)
     }
 
-    private var medium: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 10) {
-                GeometryReader { geometry in
-                    VStack(alignment: .leading, spacing: 3) {
-                        WidgetKicker("Sleep debt", color: colors.sky)
-                        debtAmount(.title3)
-                        Text(debtStatus)
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(debtTint)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.55)
-                        WidgetDebtTrack(progress: debtProgress, colors: colors)
-                            .frame(height: 3)
-                            .frame(maxWidth: min(geometry.size.width, 65))
+    private func rhythmCard(large: Bool) -> some View {
+        GeometryReader { geometry in
+            let gap: CGFloat = large ? 9 : 6
+            let width = max(0, geometry.size.width - 2 * gap)
+            HStack(spacing: gap) {
+                rhythmSummary(large: large)
+                    .dynamicTypeSize(...(large ? .accessibility5 : .xxLarge))
+                    .frame(width: width * 0.39)
+                if let wake = content.wakeMinutes, let elapsed = content.elapsedMinutes {
+                    WidgetEnergyPlot(
+                        wake: wake, elapsed: elapsed, current: content.current, upcoming: content.next,
+                        colors: colors, compact: !large
+                    )
+                    .frame(width: width * 0.30)
+                    ViewThatFits(in: .vertical) {
+                        windowsPanel(large: large)
+                            .fixedSize(horizontal: false, vertical: true)
+                        windowsPanel(large: large)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .dynamicTypeSize(...(large ? .xxxLarge : .large))
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    .frame(width: width * 0.31)
+                    .frame(maxHeight: .infinity, alignment: .topLeading)
+                } else {
+                    Text("Log a night to see your rhythm")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(colors.quiet)
+                        .multilineTextAlignment(.center)
+                        .minimumScaleFactor(0.55)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .frame(idealWidth: 76, maxWidth: 86)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Sleep debt")
-                .accessibilityValue(debtDescription)
-                .widgetDebtLink(Self.homeURL)
-
-                Rectangle().fill(colors.line).frame(width: 1).accessibilityHidden(true)
-                VStack(spacing: 4) {
-                    if content.wakeMinutes == nil {
-                        Text("Log a night to see your rhythm")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(colors.quiet)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.65)
-                    } else {
-                        mediumWindow("Now", window: content.current)
-                        mediumWindow("Next", window: content.next.first)
-                        if let countdown {
-                            countdownView(countdown)
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity)
             }
-            .frame(maxHeight: .infinity)
-
-            rule
-
-            HStack(spacing: 10) {
-                timeItem("Caffeine cutoff", icon: "cup.and.saucer", date: content.caffeineCutoff, tint: colors.amber)
-                Spacer(minLength: 0)
-                timeItem("Bedtime", icon: "moon", date: content.bedtime, tint: colors.lavender)
-            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var large: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(alignment: .center, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    WidgetKicker("Daily rhythm", color: colors.sky)
-                    Text("Energy outlook")
-                        .font(.system(.title2, design: .rounded, weight: .bold))
-                        .foregroundStyle(colors.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.55)
-                        .accessibilityAddTraits(.isHeader)
-                }
-                Spacer(minLength: 0)
-                HStack(spacing: 6) {
-                    WidgetDebtRing(progress: debtProgress, colors: colors)
-                        .frame(width: 25, height: 25)
-                    VStack(alignment: .leading, spacing: 1) {
-                        WidgetKicker("Sleep debt", color: colors.sky)
-                        debtAmount(.subheadline)
+    private func rhythmSummary(large: Bool) -> some View {
+        VStack(alignment: .leading, spacing: large ? 8 : 4) {
+            auroraHeadline
+            GeometryReader { geometry in
+                let size = max(0, min(geometry.size.width, geometry.size.height))
+                Image(systemName: isNight ? "moon.stars.fill" : "sun.max.fill")
+                    .font(.system(size: size * 0.69, weight: .medium))
+                    .foregroundStyle(isNight ? colors.lavender : colors.amber)
+                    .shadow(color: colors.usesBackdrop ? (isNight ? colors.lavender : colors.amber).opacity(0.7) : .clear,
+                            radius: size * 0.19)
+                    .widgetAccentable()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityHidden(true)
+            }
+            if let bedtime = content.bedtime, let cutoff = content.caffeineCutoff, let wake = content.wakeMinutes {
+                VStack(alignment: .leading, spacing: 1) {
+                    WidgetKicker(isNight ? "Usual wake" : "Caffeine cutoff", color: colors.sky)
+                    Group {
+                        if isNight {
+                            clock(nextWake(wake))
+                        } else {
+                            clock(cutoff)
+                        }
                     }
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Sleep debt")
-                .accessibilityValue(debtDescription)
-                .widgetDebtLink(Self.homeURL)
-            }
-
-            if let wake = content.wakeMinutes, let elapsed = content.elapsedMinutes {
-                WidgetEnergyPlot(
-                    wake: wake, elapsed: elapsed, current: content.current, upcoming: content.next, colors: colors
-                )
-                .frame(maxHeight: .infinity)
-            } else {
-                VStack(spacing: 5) {
-                    Image(systemName: "moon.stars")
-                        .font(.title2)
-                        .foregroundStyle(colors.lavender)
-                        .accessibilityHidden(true)
-                    Text("No energy outlook yet")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(colors.ink)
-                    Text("Log a night to see your rhythm")
-                        .font(.caption)
-                        .foregroundStyle(colors.quiet)
-                }
-                .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.55)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-
-            rule
-            WidgetKicker("Coming up", color: colors.sky)
-                .accessibilityAddTraits(.isHeader)
-            if content.next.isEmpty {
-                Text("No upcoming windows")
-                    .font(.caption)
-                    .foregroundStyle(colors.quiet)
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(colors.ink)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.55)
-            } else {
-                VStack(spacing: 5) {
-                    ForEach(Array(content.next.prefix(2).enumerated()), id: \.offset) { _, window in
-                        upcomingRow(window)
-                    }
+                    .minimumScaleFactor(0.5)
                 }
+                .accessibilityElement(children: .combine)
+
+                let wakeDate = nextWake(wake)
+                let wakeIsNext = wakeDate < bedtime
+                let next = wakeIsNext ? wakeDate : bedtime
+                HStack(spacing: 4) {
+                    Image(systemName: wakeIsNext ? "alarm.fill" : "bed.double.fill")
+                        .accessibilityHidden(true)
+                    clock(next)
+                        .monospacedDigit()
+                }
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(colors.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.55)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(colors.lavender.opacity(0.24), in: Capsule())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(wakeIsNext ? Text("Usual wake \(clock(next))") : Text("Bedtime \(clock(next))"))
             }
         }
+        .padding(large ? 10 : 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background { WidgetNightPanel(colors: colors) }
+    }
+
+    private var isNight: Bool {
+        let hour = Calendar.current.component(.hour, from: content.date)
+        return hour < 6 || hour >= 18
+    }
+
+    private var headline: LocalizedStringKey {
+        guard content.debtMinutes != nil else { return "Find your rhythm" }
+        switch content.current?.kind {
+        case .morningPeak, .eveningPeak: return "Peak focus"
+        case .afternoonDip: return "Take a breather"
+        case .windDown: return "Wind down"
+        case .grogginess, .morningLight: return "Ease into the day"
+        case nil: return isNight ? "Night rhythm" : "Find your flow"
+        }
+    }
+
+    private var auroraHeadline: some View {
+        Text(headline)
+            .font(.system(.subheadline, design: .rounded, weight: .bold))
+            .foregroundStyle(colors.ink)
+            .lineLimit(2)
+            .minimumScaleFactor(0.5)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func windowsPanel(large: Bool) -> some View {
+        VStack(alignment: .leading, spacing: large ? 10 : 4) {
+            if let current = content.current {
+                VStack(alignment: .leading, spacing: 1) {
+                    WidgetKicker("Now", color: colors.sky)
+                    windowDetails(current)
+                }
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                WidgetKicker("Up next", color: colors.sky)
+                ForEach(Array(content.next.prefix(2).enumerated()), id: \.offset) { _, window in
+                    windowDetails(window)
+                }
+            }
+            if large, let caffeine = content.caffeineCutoff {
+                VStack(alignment: .leading, spacing: 1) {
+                    WidgetKicker("Caffeine cutoff", color: colors.amber)
+                    clock(caffeine)
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(colors.quiet)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                WidgetKicker("Sleep debt", color: colors.quiet)
+                debtAmount(.caption)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Sleep debt")
+            .accessibilityValue(debtDescription)
+            .widgetDebtLink(Self.homeURL)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func windowDetails(_ window: WidgetLayoutWindow) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(window.kind.title)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(colors.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.50)
+            let style = Date.FormatStyle.dateTime.hour().minute().locale(locale)
+            let range = Calendar.current.isDate(window.start, inSameDayAs: window.end)
+                ? (window.start..<window.end).formatted(.interval.hour().minute().locale(locale))
+                : "\(window.start.formatted(style))–\(window.end.formatted(style))"
+            Text(range)
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(colors.tint(window.kind))
+                .lineLimit(1)
+                .minimumScaleFactor(0.50)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func clock(_ date: Date) -> Text {
+        Text(date, format: .dateTime.hour().minute().locale(locale))
+    }
+
+    private func nextWake(_ minutes: Int) -> Date {
+        Calendar.current.nextDate(
+            after: content.date,
+            matching: DateComponents(hour: minutes / 60, minute: minutes % 60, second: 0),
+            matchingPolicy: .nextTime
+        ) ?? content.date
     }
 
     private var debtProgress: CGFloat {
         min(1, max(0, CGFloat(content.debtMinutes ?? 0) / CGFloat(max(1, content.goalMinutes))))
-    }
-
-    private var debtTint: Color {
-        if let debt = content.debtMinutes { return debt == 0 ? colors.mint : colors.lavender }
-        return colors.quiet
     }
 
     private var debtStatus: LocalizedStringKey {
@@ -220,122 +269,6 @@ struct AwakenWidgetContent: View {
             .minimumScaleFactor(0.50)
             .allowsTightening(true)
     }
-
-    private var rule: some View {
-        Rectangle().fill(colors.line).frame(height: 1).accessibilityHidden(true)
-    }
-
-    private func mediumWindow(_ title: LocalizedStringKey, window: WidgetLayoutWindow?) -> some View {
-        HStack(alignment: .top, spacing: 5) {
-            WidgetKicker(title, color: colors.sky)
-                .frame(idealWidth: 31, maxWidth: 34, alignment: .leading)
-                .padding(.top, 1)
-            if let window {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(window.kind.title)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(colors.ink)
-                    windowRange(window)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                Text("No window")
-                    .font(.caption)
-                    .foregroundStyle(colors.quiet)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.55)
-        .accessibilityElement(children: .combine)
-    }
-
-    private struct Countdown {
-        let title: LocalizedStringKey
-        let target: Date
-    }
-
-    private var countdown: Countdown? {
-        if let active = content.current, active.end > content.date {
-            return Countdown(title: "Ends in", target: active.end)
-        }
-        if let next = content.next.first, next.start > content.date {
-            return Countdown(title: "Starts in", target: next.start)
-        }
-        return nil
-    }
-
-    private func countdownView(_ countdown: Countdown) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: "timer")
-                .accessibilityHidden(true)
-            Text(countdown.title)
-            countdownTime(countdown).monospacedDigit()
-        }
-        .font(.caption2.weight(.semibold))
-        .foregroundStyle(colors.mint)
-        .lineLimit(1)
-        .minimumScaleFactor(0.55)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func countdownTime(_ countdown: Countdown) -> Text {
-        #if os(iOS)
-        Text(timerInterval: content.date...countdown.target, countsDown: true)
-        #else
-        // ImageRenderer captures the entry's remaining time rather than the Mac's live clock.
-        let remaining = Int(countdown.target.timeIntervalSince(content.date))
-        return Text(Duration.seconds(remaining).formatted(.time(pattern: .hourMinuteSecond)))
-        #endif
-    }
-
-    private func timeItem(
-        _ title: LocalizedStringKey, icon: String, date: Date?, tint: Color
-    ) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: icon)
-                .foregroundStyle(tint)
-                .widgetAccentable()
-                .accessibilityHidden(true)
-            Text(title).foregroundStyle(colors.quiet)
-            Text(date.map(WidgetLayoutWindow.clock) ?? "—")
-                .monospacedDigit()
-                .foregroundStyle(colors.ink)
-                .accessibilityLabel(date.map { Text($0, format: .dateTime.hour().minute()) } ?? Text("Not available"))
-        }
-        .font(.caption2.weight(.medium))
-        .lineLimit(1)
-        .minimumScaleFactor(0.55)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func windowRange(_ window: WidgetLayoutWindow) -> some View {
-        let clock = Date.FormatStyle.dateTime.hour().minute()
-        return Text(window.range)
-            .font(.caption2.monospacedDigit())
-            .foregroundStyle(colors.tint(window.kind))
-            .accessibilityLabel(Text("From \(window.start, format: clock) to \(window.end, format: clock)"))
-    }
-
-    private func upcomingRow(_ window: WidgetLayoutWindow) -> some View {
-        HStack(spacing: 7) {
-            Image(systemName: window.kind.icon)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(colors.tint(window.kind))
-                .widgetAccentable()
-                .frame(width: 20)
-                .accessibilityHidden(true)
-            Text(window.kind.title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(colors.ink)
-            Spacer(minLength: 4)
-            windowRange(window)
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.55)
-        .accessibilityElement(children: .combine)
-    }
 }
 
 extension WidgetLayoutWindow.Kind {
@@ -347,17 +280,6 @@ extension WidgetLayoutWindow.Kind {
         case .afternoonDip: "Afternoon dip"
         case .eveningPeak: "Evening peak"
         case .windDown: "Wind-down"
-        }
-    }
-
-    fileprivate var icon: String {
-        switch self {
-        case .grogginess: "sun.horizon"
-        case .morningLight: "sun.max"
-        case .morningPeak: "sparkles"
-        case .afternoonDip: "waveform.path"
-        case .eveningPeak: "bolt"
-        case .windDown: "moon"
         }
     }
 }
@@ -418,26 +340,6 @@ private struct WidgetDebtRing: View {
                         )
                         .rotationEffect(.degrees(-90))
                         .padding(inset + width / 2)
-                        .widgetAccentable()
-                }
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-private struct WidgetDebtTrack: View {
-    let progress: CGFloat
-    let colors: WidgetColors
-
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .leading) {
-                Capsule().fill(colors.line)
-                if progress > 0 {
-                    Capsule()
-                        .fill(LinearGradient(colors: [colors.lavender, colors.sky], startPoint: .leading, endPoint: .trailing))
-                        .frame(width: geometry.size.width * progress)
                         .widgetAccentable()
                 }
             }
