@@ -116,13 +116,14 @@ final class AppModel {
     }
 
     func requestHealthAccess() async {
-        guard isHealthAvailable, !isSyncing else { return }
+        guard isHealthAvailable, !isSyncing, !Task.isCancelled else { return }
         isSyncing = true
         healthError = nil
         defer { isSyncing = false }
         do {
             try await requestReadAccess()
         } catch {
+            guard !Task.isCancelled else { return }
             healthError = "Couldn’t request Sleep access. Try again, or log a night by hand."
             return
         }
@@ -135,7 +136,7 @@ final class AppModel {
     }
 
     func syncNow() async {
-        guard isHealthAvailable, !isSyncing else { return }
+        guard isHealthAvailable, !isSyncing, !Task.isCancelled else { return }
         if !hasRequestedHealthAccess {
             await requestHealthAccess()
             return
@@ -147,6 +148,7 @@ final class AppModel {
     }
 
     func refreshOnForeground() async {
+        guard !Task.isCancelled else { return }
         if journalLoadError != nil { restoreJournalIfNeeded() }
         guard hasRequestedHealthAccess else { return }
         await syncNow()
@@ -187,15 +189,17 @@ final class AppModel {
 
     #if DEBUG && targetEnvironment(simulator)
     func loadSampleHealthData() async {
-        guard isHealthAvailable, !isSyncing else { return }
+        guard isHealthAvailable, !isSyncing, !Task.isCancelled else { return }
         isSyncing = true
         healthError = nil
         defer { isSyncing = false }
         do {
             if !hasRequestedHealthAccess { try await requestReadAccess() }
             try await health.loadSampleData(calendar: Self.localCalendar, now: .now)
+            guard !Task.isCancelled else { return }
             sourceFilter = .all
         } catch {
+            guard !Task.isCancelled else { return }
             healthError = "Sample data wasn’t loaded. \(error.localizedDescription)"
             return
         }
@@ -205,6 +209,7 @@ final class AppModel {
 
     private func requestReadAccess() async throws {
         try await health.requestReadAccess()
+        try Task.checkCancellation()
         hasRequestedHealthAccess = true
         preferences.set(true, forKey: Preference.requestedHealthAccess)
         skipHealthOnboarding()
@@ -212,13 +217,17 @@ final class AppModel {
 
     private func importHealthSleep() async {
         do {
-            healthSamples = try await health.sleepSamples(endingBy: .now)
+            try Task.checkCancellation()
+            let samples = try await health.sleepSamples(endingBy: .now)
+            try Task.checkCancellation()
+            healthSamples = samples
             updateImportedNights()
             checkedHealthThisLaunch = true
             let now = Date.now
             lastSync = now
             preferences.set(now, forKey: Preference.lastSync)
         } catch {
+            guard !Task.isCancelled else { return }
             healthError = "Couldn’t check Apple Health. Try syncing again, or log a night by hand."
         }
     }

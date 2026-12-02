@@ -74,6 +74,7 @@ final class HealthSleepStore {
         let existingIDs = try await query(matching: ownSamples) { samples in
             Set(samples.compactMap { $0.metadata?[syncIdentifierKey] as? String })
         }
+        try Task.checkCancellation()
         let missing = Self.demoSamples(calendar: calendar, now: now).filter {
             guard let id = $0.metadata?[syncIdentifierKey] as? String else { return false }
             return !existingIDs.contains(id)
