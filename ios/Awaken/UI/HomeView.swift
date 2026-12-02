@@ -19,8 +19,10 @@ struct SleepHomeView: View {
         AwakenPage {
             TimelineView(.everyMinute) { context in
                 VStack(alignment: .leading, spacing: 16) {
-                    header(endingAt: context.date)
-                    SleepDebtHero(debt: metrics.debtMinutes, nightCount: nights.count, isCalibrated: metrics.isDebtCalibrated)
+                    header(endingAt: metrics.debtWindow?.upperBound ?? context.date)
+                    SleepDebtHero(
+                        debt: metrics.debtMinutes, nightCount: metrics.nightsInDebtWindow, isCalibrated: metrics.isDebtCalibrated
+                    )
                     summary(metrics, hasNights: !nights.isEmpty)
                     nextUp(schedule, now: context.date)
                     if nights.isEmpty {
@@ -247,7 +249,7 @@ private struct SleepDebtHero: View {
                 .padding(.trailing, 26)
                 Spacer(minLength: 18)
                 Text(nightCount >= SleepMath.debtNights
-                     ? "Last \(SleepMath.debtNights) logged nights"
+                     ? "Last \(SleepMath.debtNights) nights"
                      : "\(nightCount) of \(SleepMath.debtNights) nights logged")
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(NightPalette.quiet)

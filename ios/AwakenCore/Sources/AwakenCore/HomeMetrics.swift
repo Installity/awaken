@@ -7,6 +7,8 @@ public struct HomeMetrics: Equatable, Sendable {
     public let debtDeltaMinutes: Int
     public let energyPotential: Int
     public let isDebtCalibrated: Bool
+    public let debtWindow: ClosedRange<Date>?
+    public let nightsInDebtWindow: Int
 
     public init(
         nights: [SleepNight], needMinutes: Int = SleepMath.defaultNeedMinutes, naps: [Date: Int] = [:],
@@ -21,6 +23,12 @@ public struct HomeMetrics: Equatable, Sendable {
             Array(sorted.dropFirst()), needMinutes: needMinutes, naps: previousNaps,
             calibration: calibration, calendar: calendar
         )
+        let latest = [sorted.first?.date, naps.keys.max()].compactMap { $0 }.max()
+        let window = latest.map { Self.dateRange(endingAt: $0, calendar: calendar) }
+        debtWindow = window
+        nightsInDebtWindow = window.map { range in
+            sorted.filter { range.contains(calendar.startOfDay(for: $0.date)) }.count
+        } ?? 0
         debtMinutes = debt
         debtDeltaMinutes = debt - previousDebt
         isDebtCalibrated = calibration?.isActive(for: nights) ?? false

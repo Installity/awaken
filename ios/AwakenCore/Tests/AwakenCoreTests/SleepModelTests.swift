@@ -16,6 +16,9 @@ final class SleepModelTests: XCTestCase {
         XCTAssertEqual(Double(debt(recent)) / 840, 0.15, accuracy: 0.005)
         XCTAssertLessThan(debt(older), debt(recent))
         XCTAssertEqual(debt([night(1, 120), night(15, 480)]), 0)
+        let sparse = HomeMetrics(nights: [night(1, 120), night(15, 480)], naps: [date(16): 45], calendar: calendar)
+        XCTAssertEqual(sparse.debtWindow, date(3)...date(16))
+        XCTAssertEqual(sparse.nightsInDebtWindow, 1)
     }
 
     func testSurplusAndNapsReduceDebtWithoutMakingItNegative() {

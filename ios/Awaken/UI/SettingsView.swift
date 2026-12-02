@@ -166,7 +166,7 @@ struct SettingsView: View {
             LabeledContent("Estimated need", value: SleepMath.formatDuration(model.sleepNeedEstimate.minutes))
                 .font(.subheadline)
             Text(model.sleepNeedEstimate.isFallback
-                 ? "Uses 8 hours until Apple Health has enough sleep history to estimate your need."
+                 ? "Automatic uses 8 hours until Apple Health has enough sleep history to estimate your need."
                  : "Based on longer nights after stretches of shorter sleep in Apple Health.")
                 .font(.footnote)
                 .foregroundStyle(NightPalette.quiet)
