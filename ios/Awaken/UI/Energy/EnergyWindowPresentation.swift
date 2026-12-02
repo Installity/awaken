@@ -12,10 +12,15 @@ struct EnergyClock {
         date(minute).formatted(style.hour(.defaultDigits(amPM: .narrow)))
     }
 
-    func range(for window: EnergyCurve.Window, on curve: EnergyCurve) -> String {
+    func range(for window: EnergyCurve.Window, on curve: EnergyCurve, separator: String = " to ") -> String {
         let start = time(curve.minute(of: window.startOffset))
         guard window.endOffset != window.startOffset else { return start }
-        return "\(start) to \(time(curve.minute(of: window.endOffset)))"
+        return "\(start)\(separator)\(time(curve.minute(of: window.endOffset)))"
+    }
+
+    func windowDescription(for reading: EnergyCurve.Reading, on curve: EnergyCurve) -> String {
+        guard let window = reading.window else { return "Between windows" }
+        return "\(window.id.title), \(range(for: window, on: curve))"
     }
 
     private var style: Date.FormatStyle {
@@ -99,6 +104,45 @@ extension EnergyCurve.Kind {
         case .bedtime, .overnight:
             "This is the sleep opportunity that matches your wake time and sleep goal. Give yourself a dark, quiet space and a little time to settle."
         }
+    }
+}
+
+struct EnergyScrubCard: View {
+    let reading: EnergyCurve.Reading
+    let curve: EnergyCurve
+    let clock: EnergyClock
+
+    var body: some View {
+        let tint = reading.window?.id.tint ?? NightPalette.sky
+        VStack(alignment: .leading, spacing: 5) {
+            Text(clock.time(reading.minute))
+                .font(.title3.monospacedDigit().bold())
+                .foregroundStyle(tint)
+            if let window = reading.window {
+                Text("\(window.id.title) · \(clock.range(for: window, on: curve, separator: "–"))")
+                    .font(.subheadline.weight(.semibold))
+            } else {
+                Text("Between windows")
+                    .font(.subheadline.weight(.semibold))
+            }
+            Text("Energy estimate: \(reading.level, format: .percent.precision(.fractionLength(0)))")
+                .font(.footnote)
+                .foregroundStyle(NightPalette.quiet)
+            if reading.isPastCaffeineCutoff {
+                Label("Past last caffeine", systemImage: "cup.and.saucer")
+                    .font(.footnote)
+                    .foregroundStyle(NightPalette.amber)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(NightPalette.raised, in: RoundedRectangle(cornerRadius: 16))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16).strokeBorder(tint.opacity(0.55), lineWidth: 1)
+        }
+        .shadow(color: NightPalette.canvas.opacity(0.65), radius: 12, y: 5)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("energy-scrub-card")
     }
 }
 

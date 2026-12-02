@@ -16,6 +16,13 @@ public struct EnergyCurve: Sendable {
         public let level: Double
     }
 
+    public struct Reading: Equatable, Sendable {
+        public let minute: Int
+        public let level: Double
+        public let window: Window?
+        public let isPastCaffeineCutoff: Bool
+    }
+
     public let schedule: EnergySchedule
     public let annotations: [Window]
     private let phases: [Window]
@@ -91,6 +98,12 @@ public struct EnergyCurve: Sendable {
         let elapsed = offset(for: minute)
         // Morning light and cutoff are reminders; wind-down and sleep take priority over daytime windows.
         return phases.last { $0.startOffset <= elapsed && elapsed < $0.endOffset }
+    }
+
+    public func reading(at minute: Int) -> Reading {
+        Reading(minute: SleepMath.wrapTime(minute), level: energy(at: minute),
+                window: currentWindow(at: minute),
+                isPastCaffeineCutoff: offset(for: minute) > schedule.offsets.caffeineCutoff)
     }
 
     public func nextWindow(after minute: Int) -> Window {

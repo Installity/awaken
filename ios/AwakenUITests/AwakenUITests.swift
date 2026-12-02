@@ -130,6 +130,18 @@ final class AwakenUITests: XCTestCase {
         XCTAssertTrue(dip.isHittable)
         capture("Energy-now-peak-dip", app)
 
+        let explorer = app.descendants(matching: .any)["energy-explorer"]
+        let scrubOrigin = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0))
+            .withOffset(CGVector(dx: 0, dy: now.frame.midY - scroll.frame.minY))
+        let start = scrubOrigin.withOffset(CGVector(dx: 0, dy: -45))
+        let finish = scrubOrigin.withOffset(CGVector(dx: 0, dy: 40))
+        start.press(forDuration: 0.5, thenDragTo: finish, withVelocity: .slow, thenHoldForDuration: 1.2)
+        let reading = explorer.value as? String ?? ""
+        XCTAssertTrue(reading.contains("Afternoon dip"), "Unexpected scrub reading: \(reading)")
+        XCTAssertFalse(app.descendants(matching: .any)["energy-scrub-card"].exists,
+                       "The floating card should dismiss when touch ends")
+        XCTAssertTrue(now.exists)
+
         dip.tap()
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Afternoon dip"].exists)

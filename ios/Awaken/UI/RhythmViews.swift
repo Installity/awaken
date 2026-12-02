@@ -64,14 +64,34 @@ struct HomeView: View {
 }
 
 struct ScheduleView: View {
-    let wake: Int
-    let need: Int
     let isEstimate: Bool
+    private let curve: EnergyCurve
+    private let points: [EnergyCurve.Point]
 
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var day = Day.today
     @State private var selectedWindow: EnergyCurve.Window?
+    @State private var touchMinute: Int?
+    @State private var accessibilityMinute: Int?
+    @State private var lastExploredMinute: Int?
+    @AccessibilityFocusState private var explorerFocused: Bool
+
+    init(wake: Int, need: Int, isEstimate: Bool) {
+        self.isEstimate = isEstimate
+        let curve = EnergyCurve(schedule: EnergySchedule(wakeMinutes: wake, needMinutes: need))
+        self.curve = curve
+        points = curve.samples()
+    }
+
+    private enum ScrubBand: Equatable {
+        case inactive
+        case active(EnergyCurve.Kind?)
+
+        init(_ reading: EnergyCurve.Reading?) {
+            self = reading.map { .active($0.window?.id) } ?? .inactive
+        }
+    }
 
     private enum Day: Hashable {
         case today, tomorrow
@@ -91,26 +111,46 @@ struct ScheduleView: View {
                     .awakenCard()
                 }
             } else {
-                let curve = EnergyCurve(schedule: EnergySchedule(wakeMinutes: wake, needMinutes: need))
                 let clock = EnergyClock(locale: locale)
-                let points = curve.samples()
                 TimelineView(.everyMinute) { context in
                     let minute = Self.minute(at: context.date)
+                    let reading = (touchMinute ?? accessibilityMinute).map { curve.reading(at: $0) }
                     VStack(spacing: 0) {
-                        header(curve: curve, clock: clock, minute: minute)
+                        header(clock: clock, minute: minute)
                         Divider().overlay(NightPalette.line)
                         ScrollViewReader { proxy in
                             ScrollView {
                                 EnergyTimeline(
                                     curve: curve, points: points, clock: clock,
-                                    now: day == .today ? minute : nil
-                                ) { selectedWindow = $0 }
+                                    now: day == .today ? minute : nil, reading: reading,
+                                    accessibilityMinute: accessibilityMinute,
+                                    select: { selectedWindow = $0 },
+                                    scrub: { minute in
+                                        touchMinute = minute
+                                        if let minute { lastExploredMinute = minute }
+                                    }
+                                )
                                 .frame(maxWidth: 560)
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 10)
                                 .frame(maxWidth: .infinity)
                             }
                             .accessibilityIdentifier("energy-scroll")
+                            .overlay(alignment: .top) {
+                                if let reading {
+                                    EnergyScrubCard(reading: reading, curve: curve, clock: clock)
+                                        .padding(.horizontal, 24)
+                                        .padding(.top, 14)
+                                        .allowsHitTesting(false)
+                                        .accessibilityHidden(explorerFocused)
+                                }
+                            }
+                            .task(id: accessibilityMinute) {
+                                guard accessibilityMinute != nil else { return }
+                                await Task.yield()
+                                guard !Task.isCancelled else { return }
+                                proxy.scrollTo(EnergyTimeline.ScrollTarget.exploration, anchor: .center)
+                            }
                             .task(id: day) {
                                 await Task.yield()
                                 guard !Task.isCancelled else { return }
@@ -123,6 +163,18 @@ struct ScheduleView: View {
                             }
                         }
                     }
+                    .onChange(of: day) {
+                        touchMinute = nil
+                        accessibilityMinute = nil
+                        lastExploredMinute = nil
+                    }
+                    .onChange(of: explorerFocused) {
+                        if !explorerFocused { accessibilityMinute = nil }
+                    }
+                    .sensoryFeedback(.selection, trigger: ScrubBand(reading)) { previous, current in
+                        if case .active = previous, case .active = current { return previous != current }
+                        return false
+                    }
                     .sheet(item: $selectedWindow) { window in
                         EnergyWindowSheet(window: window, curve: curve, clock: clock)
                     }
@@ -132,7 +184,7 @@ struct ScheduleView: View {
         }
     }
 
-    private func header(curve: EnergyCurve, clock: EnergyClock, minute: Int) -> some View {
+    private func header(clock: EnergyClock, minute: Int) -> some View {
         VStack(alignment: .leading, spacing: 11) {
             if typeSize.isAccessibilitySize {
                 title
@@ -167,6 +219,7 @@ struct ScheduleView: View {
                     .font(.subheadline)
                     .foregroundStyle(NightPalette.quiet)
             }
+            explorer(clock: clock, minute: day == .today ? minute : curve.schedule.wakeMinutes)
         }
         .frame(maxWidth: 532, alignment: .leading)
         .padding(.horizontal, 18)
@@ -174,6 +227,30 @@ struct ScheduleView: View {
         .padding(.bottom, 13)
         .frame(maxWidth: .infinity)
         .background(NightPalette.canvas.opacity(0.75))
+    }
+
+    private func explorer(clock: EnergyClock, minute: Int) -> some View {
+        let reading = curve.reading(at: lastExploredMinute ?? minute)
+        return Label("Touch and hold, then drag to explore", systemImage: "hand.point.up.left")
+            .font(.caption)
+            .foregroundStyle(NightPalette.quiet)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Explore the energy timeline")
+            .accessibilityValue("\(clock.time(reading.minute)), \(clock.windowDescription(for: reading, on: curve))")
+            .accessibilityHint("Swipe up or down to move by 30 minutes.")
+            .accessibilityIdentifier("energy-explorer")
+            .accessibilityFocused($explorerFocused)
+            .accessibilityAdjustableAction { direction in
+                let offset: Int
+                switch direction {
+                case .increment: offset = 30
+                case .decrement: offset = -30
+                @unknown default: return
+                }
+                let selected = SleepMath.wrapTime(reading.minute + offset)
+                accessibilityMinute = selected
+                lastExploredMinute = selected
+            }
     }
 
     private var title: some View {

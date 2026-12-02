@@ -51,6 +51,25 @@ final class EnergyCurveTests: XCTestCase {
         XCTAssertEqual(curve.nextWindow(after: 0).id, .grogginess)
     }
 
+    func testReadingReportsGapsRangesAndCutoff() throws {
+        let curve = EnergyCurve(schedule: schedule)
+        XCTAssertNil(curve.reading(at: 8 * 60 + 59).window)
+        let morning = curve.reading(at: 9 * 60)
+        let window = try XCTUnwrap(morning.window)
+        XCTAssertEqual(window.id, .morningPeak)
+        XCTAssertEqual(curve.minute(of: window.startOffset), 9 * 60)
+        XCTAssertEqual(curve.minute(of: window.endOffset), 12 * 60)
+        XCTAssertEqual(morning.level, curve.energy(at: 9 * 60))
+        XCTAssertFalse(curve.reading(at: 15 * 60).isPastCaffeineCutoff)
+        XCTAssertTrue(curve.reading(at: 15 * 60 + 1).isPastCaffeineCutoff)
+        XCTAssertEqual(curve.reading(at: 23 * 60 - 1).window?.id, .windDown)
+        XCTAssertEqual(curve.reading(at: 23 * 60).window?.id, .overnight)
+        XCTAssertEqual(curve.reading(at: 24 * 60 + 20), curve.reading(at: 20))
+        XCTAssertEqual(curve.reading(at: 20).window?.id, .overnight)
+        XCTAssertTrue(curve.reading(at: 20).isPastCaffeineCutoff)
+        XCTAssertFalse(curve.reading(at: 7 * 60).isPastCaffeineCutoff)
+    }
+
     func testWindowThatCrossesMidnightRemainsActive() {
         let curve = EnergyCurve(schedule: EnergySchedule(wakeMinutes: 8 * 60 + 30, needMinutes: 8 * 60))
         XCTAssertEqual(curve.currentWindow(at: 23 * 60 + 55)?.id, .windDown)

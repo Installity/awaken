@@ -1,16 +1,20 @@
 import AwakenCore
 import SwiftUI
+import UIKit
 
 struct EnergyTimeline: View {
     enum ScrollTarget {
-        case now, wake
+        case now, wake, exploration
     }
 
     let curve: EnergyCurve
     let points: [EnergyCurve.Point]
     let clock: EnergyClock
     let now: Int?
+    let reading: EnergyCurve.Reading?
+    let accessibilityMinute: Int?
     let select: (EnergyCurve.Window) -> Void
+    let scrub: (Int?) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .caption) private var hourHeight = 60.0
@@ -42,14 +46,23 @@ struct EnergyTimeline: View {
                     .accessibilityHidden(true)
                     .allowsHitTesting(false)
 
+                    EnergyScrubSurface { y in
+                        scrub(y.map(layout.minute(at:)))
+                    }
+                    .accessibilityHidden(true)
+
                     scrollAnchor(.wake, at: layout.y(curve.schedule.wakeMinutes) - hourHeight)
+                    if let accessibilityMinute {
+                        scrollAnchor(.exploration, at: layout.y(accessibilityMinute))
+                    }
                     if let now {
                         scrollAnchor(.now, at: layout.y(now))
                     }
 
+                    let visibleNow = reading == nil ? now : nil
                     let tickStep = typeSize.isAccessibilitySize ? 360 : 180
                     ForEach(Array(stride(from: 0, through: SleepMath.dayMinutes, by: tickStep)), id: \.self) { hour in
-                        if now.map({ abs(layout.y($0) - layout.y(hour)) > hourHeight / 2 }) ?? true {
+                        if visibleNow.map({ abs(layout.y($0) - layout.y(hour)) > hourHeight / 2 }) ?? true {
                             Text(clock.hour(hour))
                                 .font(.caption.monospacedDigit().weight(.medium))
                                 .foregroundStyle(NightPalette.quiet)
@@ -59,7 +72,7 @@ struct EnergyTimeline: View {
                         }
                     }
 
-                    if let now {
+                    if let now = visibleNow {
                         VStack(spacing: 1) {
                             Text("NOW").font(.caption2.bold()).tracking(0.8)
                             Text(clock.time(now)).font(.caption2.monospacedDigit().weight(.semibold))
@@ -79,6 +92,15 @@ struct EnergyTimeline: View {
                     ForEach(pins, id: \.window.id) { pin in
                         callout(pin.window, width: layout.pillWidth)
                             .position(pin.center)
+                    }
+
+                    if let reading {
+                        Canvas { context, _ in
+                            let marker = CGPoint(x: layout.x(reading.level), y: layout.y(reading.minute))
+                            drawDot(at: marker, tint: reading.window?.id.tint ?? NightPalette.sky, in: context)
+                        }
+                        .accessibilityHidden(true)
+                        .allowsHitTesting(false)
                     }
                 }
             }
@@ -150,6 +172,12 @@ struct EnergyTimeline: View {
             margin + (height - 2 * margin) * CGFloat(minute) / CGFloat(SleepMath.dayMinutes)
         }
 
+        func minute(at y: CGFloat) -> Int {
+            let fraction = min(1, max(0, (y - margin) / (height - 2 * margin)))
+            let step = 5
+            return min(SleepMath.dayMinutes - step, Int((fraction * CGFloat(SleepMath.dayMinutes / step)).rounded()) * step)
+        }
+
         func x(_ level: Double) -> CGFloat {
             let span = max(0, width - axis - 43)
             return axis + 13 + span * CGFloat(level)
@@ -187,6 +215,19 @@ struct EnergyTimeline: View {
     }
 
     private func draw(in context: GraphicsContext, layout: Plot, pins: [Pin]) {
+        if let window = reading?.window {
+            let start = curve.minute(of: window.startOffset)
+            let end = start + window.endOffset - window.startOffset
+            let dayEnd = SleepMath.dayMinutes
+            let ranges = end > dayEnd ? [start..<dayEnd, 0..<(end - dayEnd)] : [start..<end]
+            for range in ranges {
+                let band = CGRect(x: layout.axis, y: layout.y(range.lowerBound),
+                                  width: layout.width - layout.axis - 8,
+                                  height: layout.y(range.upperBound) - layout.y(range.lowerBound))
+                context.fill(Path(band), with: .color(window.id.tint.opacity(0.14)))
+            }
+        }
+
         let grid = Path { path in
             path.move(to: CGPoint(x: layout.axis, y: layout.y(0)))
             path.addLine(to: CGPoint(x: layout.axis, y: layout.y(SleepMath.dayMinutes)))
@@ -237,19 +278,67 @@ struct EnergyTimeline: View {
             context.fill(dot(at: pin.anchor, radius: 2.5), with: .color(pin.window.id.tint))
         }
 
-        if let now {
-            let marker = CGPoint(x: layout.x(curve.energy(at: now)), y: layout.y(now))
+        if let minute = reading?.minute ?? now {
+            let marker = CGPoint(x: layout.x(reading?.level ?? curve.energy(at: minute)), y: layout.y(minute))
             let rule = Path { path in
                 path.move(to: CGPoint(x: layout.axis, y: marker.y))
                 path.addLine(to: CGPoint(x: layout.width - 8, y: marker.y))
             }
-            context.stroke(rule, with: .color(NightPalette.ink.opacity(0.65)), style: StrokeStyle(dash: [3, 4]))
-            context.fill(dot(at: marker, radius: 6), with: .color(NightPalette.canvas))
-            context.fill(dot(at: marker, radius: 4), with: .color(NightPalette.ink))
+            let tint = reading.map { $0.window?.id.tint ?? NightPalette.sky } ?? NightPalette.ink
+            let style = reading == nil ? StrokeStyle(dash: [3, 4]) : StrokeStyle(lineWidth: 1.5)
+            context.stroke(rule, with: .color(tint.opacity(0.8)), style: style)
+            if reading == nil { drawDot(at: marker, tint: tint, in: context) }
         }
+    }
+
+    private func drawDot(at point: CGPoint, tint: Color, in context: GraphicsContext) {
+        context.fill(dot(at: point, radius: 7), with: .color(NightPalette.canvas))
+        context.fill(dot(at: point, radius: 4.5), with: .color(tint))
     }
 
     private func dot(at point: CGPoint, radius: CGFloat) -> Path {
         Path(ellipseIn: CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2))
+    }
+}
+
+private struct EnergyScrubSurface: UIViewRepresentable {
+    let scrub: (CGFloat?) -> Void
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        // A native long press provides the touch location before the finger starts moving.
+        let gesture = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handle(_:)))
+        gesture.minimumPressDuration = 0.33
+        gesture.allowableMovement = 12
+        view.addGestureRecognizer(gesture)
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        context.coordinator.scrub = scrub
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(scrub: scrub)
+    }
+
+    @MainActor
+    final class Coordinator: NSObject {
+        var scrub: (CGFloat?) -> Void
+
+        init(scrub: @escaping (CGFloat?) -> Void) {
+            self.scrub = scrub
+        }
+
+        @objc func handle(_ gesture: UILongPressGestureRecognizer) {
+            switch gesture.state {
+            case .began, .changed:
+                scrub(gesture.location(in: gesture.view).y)
+            case .cancelled, .ended, .failed:
+                scrub(nil)
+            default:
+                break
+            }
+        }
     }
 }
