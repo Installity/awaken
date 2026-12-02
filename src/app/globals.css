@@ -47,7 +47,7 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
-  background: #11172cf7;
+  background: #11172c;
   border-top: 1px solid var(--line);
 }
 .tabs a {
@@ -200,8 +200,11 @@ h2 { margin: 4px 0 0; font-size: 20px; font-weight: 690; line-height: 1.2; lette
 .privacy-card { align-self: start; }
 .privacy-card h2 { margin-top: 8px; }
 
+@media (max-width: 879px) {
+  html { scroll-padding-bottom: calc(var(--nav-height) + 12px + env(safe-area-inset-bottom)); }
+}
 @media (min-width: 560px) {
-  .workspace { padding-inline: 25px; }
+  .workspace { padding-inline: max(25px, env(safe-area-inset-left)) max(25px, env(safe-area-inset-right)); }
   .page-heading { flex-direction: row; align-items: flex-end; justify-content: space-between; }
   .overview-grid { grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr); }
   .chart-plot { height: 198px; }

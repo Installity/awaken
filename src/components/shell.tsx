@@ -8,7 +8,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="shell">
       <aside className="rail">
-        <Link className="brand" href="/">
+        <Link className="brand" href="/" prefetch={false}>
           <BrandMark />
           <span>Awaken<small>SLEEP JOURNAL</small></span>
         </Link>

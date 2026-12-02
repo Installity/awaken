@@ -35,6 +35,12 @@ test("logging a night updates the schedule and sleep debt", async ({ page }, { p
   }
   await expect(page.getByTestId("schedule-bedtime")).toHaveText("22:15 bed");
   await noOverflow();
+  if (project.name !== "desktop") {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const windDown = await page.getByTestId("window-windDown").boundingBox();
+    const nav = await page.getByRole("navigation", { name: "Main navigation" }).boundingBox();
+    expect(windDown!.y + windDown!.height).toBeLessThan(nav!.y);
+  }
 
   await page.getByRole("link", { name: "Overview" }).click();
   await expect(page.getByTestId("sleep-debt")).toHaveText("1h 15m");
