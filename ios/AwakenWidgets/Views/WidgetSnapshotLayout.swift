@@ -10,15 +10,7 @@ extension WidgetLayoutContent {
         let rhythm = snapshot.rhythm(at: date, calendar: calendar)
 
         func layout(_ window: WidgetEnergyWindow) -> WidgetLayoutWindow {
-            let kind: WidgetLayoutWindow.Kind
-            switch window.kind {
-            case .grogginess: kind = .grogginess
-            case .morningPeak: kind = .morningPeak
-            case .afternoonDip: kind = .afternoonDip
-            case .eveningPeak: kind = .eveningPeak
-            case .windDown: kind = .windDown
-            }
-            return WidgetLayoutWindow(kind: kind, start: window.start, end: window.end)
+            WidgetLayoutWindow(kind: .init(window.kind), start: window.start, end: window.end)
         }
 
         self.init(
@@ -28,7 +20,19 @@ extension WidgetLayoutContent {
                 SleepMath.minutesSinceMidnight(date, calendar: calendar) - snapshot.wakeMinutes
             ),
             current: rhythm.current.map(layout), next: rhythm.upcoming.map(layout),
-            caffeineCutoff: rhythm.caffeineCutoff, bedtime: rhythm.bedtime
+            nextWake: rhythm.nextWake, caffeineCutoff: rhythm.caffeineCutoff, bedtime: rhythm.bedtime
         )
+    }
+}
+
+extension WidgetLayoutWindow.Kind {
+    init(_ kind: WidgetEnergyWindow.Kind) {
+        switch kind {
+        case .grogginess: self = .grogginess
+        case .morningPeak: self = .morningPeak
+        case .afternoonDip: self = .afternoonDip
+        case .eveningPeak: self = .eveningPeak
+        case .windDown: self = .windDown
+        }
     }
 }

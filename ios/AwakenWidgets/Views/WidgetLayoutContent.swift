@@ -9,6 +9,7 @@ struct WidgetLayoutContent: Sendable {
     let elapsedMinutes: Int?
     let current: WidgetLayoutWindow?
     let next: [WidgetLayoutWindow]
+    let nextWake: Date?
     let caffeineCutoff: Date?
     let bedtime: Date?
 
@@ -16,7 +17,7 @@ struct WidgetLayoutContent: Sendable {
         Self(
             date: date, debtMinutes: nil, goalMinutes: SleepMath.defaultNeedMinutes,
             wakeMinutes: nil, elapsedMinutes: nil, current: nil, next: [],
-            caffeineCutoff: nil, bedtime: nil
+            nextWake: nil, caffeineCutoff: nil, bedtime: nil
         )
     }
 }
@@ -29,10 +30,4 @@ struct WidgetLayoutWindow: Sendable {
     let kind: Kind
     let start: Date
     let end: Date
-
-    var range: String { "\(Self.clock(start)) – \(Self.clock(end))" }
-
-    static func clock(_ date: Date) -> String {
-        SleepMath.formatTime(SleepMath.minutesSinceMidnight(date))
-    }
 }

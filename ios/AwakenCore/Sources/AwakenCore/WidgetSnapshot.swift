@@ -46,6 +46,7 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         return WidgetRhythm(
             current: windows.last { $0.start <= date && date < $0.end },
             upcoming: Array(windows.lazy.filter { $0.start > date }.prefix(2)),
+            nextWake: clock.nextOccurrence(of: schedule.wakeMinutes, at: date),
             caffeineCutoff: clock.nextOccurrence(of: schedule.caffeineCutoff, at: date),
             bedtime: clock.nextOccurrence(of: schedule.bedtime, at: date)
         )
@@ -75,8 +76,64 @@ public struct WidgetEnergyWindow: Equatable, Sendable {
 public struct WidgetRhythm: Equatable, Sendable {
     public let current: WidgetEnergyWindow?
     public let upcoming: [WidgetEnergyWindow]
+    public let nextWake: Date
     public let caffeineCutoff: Date
     public let bedtime: Date
+}
+
+public struct WidgetEnergyAxis: Sendable {
+    public struct Band: Sendable {
+        public let kind: WidgetEnergyWindow.Kind
+        public let offsets: EnergySchedule.Window
+
+        public var midpoint: Int { (offsets.startMinute + offsets.endMinute) / 2 }
+    }
+
+    // The day starts at 3 a.m. on the display, independent of the user's wake time.
+    private static let start = 3 * 60
+    private static let phases = EnergySchedule.Offsets(needMinutes: SleepMath.defaultNeedMinutes)
+
+    public static let bands = [
+        Band(kind: .morningPeak, offsets: phases.morningPeak),
+        Band(kind: .afternoonDip, offsets: phases.afternoonDip),
+        Band(kind: .eveningPeak, offsets: phases.eveningPeak),
+    ]
+
+    public let wakeMinutes: Int
+
+    public init(wakeMinutes: Int) {
+        self.wakeMinutes = SleepMath.wrapTime(wakeMinutes)
+    }
+
+    public func position(clockMinute: Int) -> Int {
+        SleepMath.wrapTime(clockMinute - Self.start)
+    }
+
+    public func position(afterWake minutes: Int) -> Int {
+        position(clockMinute: wakeMinutes + minutes)
+    }
+
+    public func labelPositions(minimumGap: Int) -> [Int] {
+        let anchors = Self.bands.map { position(afterWake: $0.midpoint) }
+        let order = anchors.indices.sorted { anchors[$0] < anchors[$1] }
+        let gap = min(max(0, minimumGap), SleepMath.dayMinutes / (anchors.count - 1))
+        var labels = anchors
+        var next = SleepMath.dayMinutes
+        for index in order.reversed() {
+            labels[index] = min(anchors[index], next)
+            next = labels[index] - gap
+        }
+        var previous = 0
+        for index in order {
+            labels[index] = max(labels[index], previous)
+            previous = labels[index] + gap
+        }
+        return labels
+    }
+
+    public func wakeOffset(at position: Int) -> Int {
+        SleepMath.wrapTime(Self.start + position - wakeMinutes)
+    }
 }
 
 public struct WidgetTimeline: Equatable, Sendable {
