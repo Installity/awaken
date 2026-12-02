@@ -4,11 +4,25 @@ struct AwakenRootView: View {
     let model: AppModel
 
     @Environment(\.scenePhase) private var scenePhase
-    @State private var selectedTab = Tab.home
+    @State private var selectedTab: Tab
     @State private var triedConnecting = false
 
     private enum Tab: Hashable {
         case home, log, schedule, settings
+
+        init?(url: URL) {
+            guard url.scheme?.lowercased() == "awaken", url.path.isEmpty || url.path == "/" else { return nil }
+            switch url.host?.lowercased() {
+            case "home": self = .home
+            case "schedule": self = .schedule
+            default: return nil
+            }
+        }
+    }
+
+    init(model: AppModel, initialURL: URL? = nil) {
+        self.model = model
+        _selectedTab = State(initialValue: initialURL.flatMap(Tab.init(url:)) ?? .home)
     }
 
     var body: some View {
@@ -31,6 +45,9 @@ struct AwakenRootView: View {
         .foregroundStyle(NightPalette.ink)
         .tint(NightPalette.sky)
         .preferredColorScheme(.dark)
+        .onOpenURL { url in
+            if let tab = Tab(url: url) { selectedTab = tab }
+        }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {
                 Task { await model.refreshOnForeground() }

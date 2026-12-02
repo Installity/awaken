@@ -7,16 +7,13 @@ struct AwakenApp: App {
 
     var body: some Scene {
         WindowGroup {
-            AwakenRootView(model: model)
+            AwakenRootView(model: model, initialURL: Self.testLaunchURL)
         }
     }
 
     private static func makeModel() -> AppModel {
         #if DEBUG && targetEnvironment(simulator)
-        let arguments = ProcessInfo.processInfo.arguments
-        if let index = arguments.firstIndex(of: "--ui-testing"),
-           let value = arguments.dropFirst(index + 1).first,
-           let runID = UUID(uuidString: value),
+        if let runID = testRunID,
            let preferences = UserDefaults(suiteName: "awaken.uitest.\(runID)") {
             let journal = FileManager.default.temporaryDirectory
                 .appendingPathComponent(runID.uuidString, isDirectory: true)
@@ -26,4 +23,25 @@ struct AwakenApp: App {
         #endif
         return AppModel()
     }
+
+    private static var testLaunchURL: URL? {
+        #if DEBUG && targetEnvironment(simulator)
+        if testRunID != nil, let value = launchValue(after: "--ui-test-deep-link") {
+            return URL(string: value)
+        }
+        #endif
+        return nil
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    private static var testRunID: UUID? {
+        launchValue(after: "--ui-testing").flatMap(UUID.init(uuidString:))
+    }
+
+    private static func launchValue(after argument: String) -> String? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: argument) else { return nil }
+        return arguments.dropFirst(index + 1).first
+    }
+    #endif
 }

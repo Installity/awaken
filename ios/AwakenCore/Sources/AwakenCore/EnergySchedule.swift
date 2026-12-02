@@ -1,4 +1,4 @@
-public struct EnergySchedule: Equatable, Sendable {
+public struct EnergySchedule: Codable, Equatable, Sendable {
     public struct Window: Equatable, Sendable {
         public let startMinute: Int
         public let endMinute: Int
@@ -37,11 +37,12 @@ public struct EnergySchedule: Equatable, Sendable {
     }
 
     public let wakeMinutes: Int
-    public let offsets: Offsets
+    public let needMinutes: Int
+    public var offsets: Offsets { Offsets(needMinutes: needMinutes) }
 
     public init(wakeMinutes: Int, needMinutes: Int = SleepMath.defaultNeedMinutes) {
         self.wakeMinutes = SleepMath.wrapTime(wakeMinutes)
-        offsets = Offsets(needMinutes: needMinutes)
+        self.needMinutes = needMinutes
     }
 
     public var grogginess: Window { offsets.grogginess.afterWake(wakeMinutes) }
