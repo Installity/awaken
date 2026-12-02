@@ -36,6 +36,14 @@ final class AwakenUITests: XCTestCase {
         XCTAssertTrue(tabs.buttons["Log"].waitForExistence(timeout: 5))
         tabs.buttons["Log"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["journal-night"].waitForExistence(timeout: 5))
+
+        app.open(URL(string: "awaken://schedule")!)
+        XCTAssertTrue(app.descendants(matching: .any)["energy-chart"].waitForExistence(timeout: 5))
+        XCTAssertTrue(tabs.buttons["Schedule"].isSelected)
+
+        app.open(URL(string: "awaken://home")!)
+        XCTAssertTrue(app.descendants(matching: .any)["sleep-debt"].waitForExistence(timeout: 5))
+        XCTAssertTrue(tabs.buttons["Home"].isSelected)
     }
 
     @MainActor

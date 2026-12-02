@@ -9,6 +9,7 @@ packages:
 settings:
   base:
     DEVELOPMENT_TEAM: ""
+    AWAKEN_APP_GROUP: group.com.installity.awaken
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
 targets:
@@ -17,12 +18,17 @@ targets:
     platform: iOS
     sources:
       - Awaken
+      - WidgetShared
     dependencies:
       - package: AwakenCore
       - sdk: HealthKit.framework
+      - target: AwakenWidgets
+        embed: true
     attributes:
       SystemCapabilities:
         com.apple.HealthKit:
+          enabled: 1
+        com.apple.ApplicationGroups.iOS:
           enabled: 1
     settings:
       base:
@@ -41,6 +47,32 @@ targets:
           INFOPLIST_FILE: AppConfig/Debug-Info.plist
         Release:
           INFOPLIST_FILE: AppConfig/Info.plist
+  AwakenWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - AwakenWidgets
+      - WidgetShared
+    dependencies:
+      - package: AwakenCore
+      - sdk: WidgetKit.framework
+    attributes:
+      SystemCapabilities:
+        com.apple.ApplicationGroups.iOS:
+          enabled: 1
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.installity.awaken.widgets
+        PRODUCT_NAME: AwakenWidgets
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: 1
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: AppConfig/Widgets-Info.plist
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: AppConfig/AwakenWidgets.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
   AwakenUITests:
     type: bundle.ui-testing
     platform: iOS

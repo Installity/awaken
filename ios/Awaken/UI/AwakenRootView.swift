@@ -31,6 +31,14 @@ struct AwakenRootView: View {
         .foregroundStyle(NightPalette.ink)
         .tint(NightPalette.sky)
         .preferredColorScheme(.dark)
+        .onOpenURL { url in
+            guard url.scheme?.lowercased() == "awaken", url.path.isEmpty || url.path == "/" else { return }
+            switch url.host?.lowercased() {
+            case "home": selectedTab = .home
+            case "schedule": selectedTab = .schedule
+            default: break
+            }
+        }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {
                 Task { await model.refreshOnForeground() }

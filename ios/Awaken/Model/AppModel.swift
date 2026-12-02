@@ -1,6 +1,7 @@
 import AwakenCore
 import Foundation
 import Observation
+import WidgetKit
 
 struct AppJournalNight: Identifiable {
     fileprivate let night: SleepNight
@@ -35,6 +36,7 @@ final class AppModel {
     @ObservationIgnored private let preferences: UserDefaults
     @ObservationIgnored private let health = HealthSleepStore()
     @ObservationIgnored private let journal: LocalSleepJournal
+    @ObservationIgnored private let publishesWidgetSnapshot: Bool
     @ObservationIgnored private var healthSamples: [SleepSample] = []
     private var importedNights: [SleepNight] = []
     private var manualEntries: [ManualSleepEntry] = []
@@ -52,6 +54,7 @@ final class AppModel {
     init(preferences: UserDefaults = .standard, journalURL: URL? = nil) {
         self.preferences = preferences
         journal = LocalSleepJournal(overrideURL: journalURL)
+        publishesWidgetSnapshot = preferences === UserDefaults.standard && journalURL == nil
         preferredSleepNeedMinutes = Self.clampNeed(
             preferences.object(forKey: Preference.sleepNeed) as? Int ?? SleepMath.defaultNeedMinutes
         )
@@ -66,8 +69,11 @@ final class AppModel {
     var sleepNeedMinutes: Int {
         get { preferredSleepNeedMinutes }
         set {
-            preferredSleepNeedMinutes = Self.clampNeed(newValue)
-            preferences.set(preferredSleepNeedMinutes, forKey: Preference.sleepNeed)
+            let need = Self.clampNeed(newValue)
+            guard need != preferredSleepNeedMinutes else { return }
+            preferredSleepNeedMinutes = need
+            preferences.set(need, forKey: Preference.sleepNeed)
+            publishWidgetSnapshot()
         }
     }
 
@@ -78,6 +84,7 @@ final class AppModel {
             preferredSourceFilter = newValue
             preferences.set(newValue.rawValue, forKey: Preference.sourceFilter)
             updateImportedNights()
+            publishWidgetSnapshot()
         }
     }
 
@@ -150,8 +157,8 @@ final class AppModel {
     func refreshOnForeground() async {
         guard !Task.isCancelled else { return }
         if journalLoadError != nil { restoreJournalIfNeeded() }
-        guard hasRequestedHealthAccess else { return }
-        await syncNow()
+        if hasRequestedHealthAccess { await syncNow() }
+        publishWidgetSnapshot()
     }
 
     func saveManualNight(wakeDate: Date, bedtime: Date, wakeTime: Date) throws {
@@ -226,6 +233,7 @@ final class AppModel {
             let now = Date.now
             lastSync = now
             preferences.set(now, forKey: Preference.lastSync)
+            publishWidgetSnapshot()
         } catch {
             guard !Task.isCancelled else { return }
             healthError = "Couldn’t check Apple Health. Try syncing again, or log a night by hand."
@@ -258,6 +266,19 @@ final class AppModel {
             manualEntries = entries
         } catch {
             throw JournalError.writeFailed
+        }
+        publishWidgetSnapshot()
+    }
+
+    private func publishWidgetSnapshot() {
+        guard publishesWidgetSnapshot, journalLoadError == nil, !Task.isCancelled else { return }
+        // The journal alone is incomplete until the initial Health query succeeds.
+        guard !hasRequestedHealthAccess || checkedHealthThisLaunch else { return }
+        let snapshot = WidgetSnapshot(
+            nights: nights.map(\.night), needMinutes: sleepNeedMinutes, calendar: Self.localCalendar
+        )
+        if WidgetSnapshotStore.write(snapshot) {
+            WidgetCenter.shared.reloadAllTimelines()
         }
     }
 

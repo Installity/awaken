@@ -31,3 +31,9 @@ Tap **Connect Apple Health** to grant read access to Sleep. Apple Watch sleep ap
 Awaken does not send Health data, manual entries or preferences off the device. Health imports read sleep only. A Debug build on the iOS Simulator offers **Load sample Health data** in Settings, which asks separately before writing fictional sessions to the simulator’s Health store.
 
 The Xcode project is checked in. To regenerate it after changing `ios/project.yml`, use XcodeGen (`cd ios && xcodegen generate`). The shared sleep logic can be tested with `swift test --package-path ios/AwakenCore`.
+
+### Home Screen widgets
+
+Open Awaken once, then touch and hold your iPhone’s Home Screen, tap **Edit → Add Widget**, and search for **Awaken**. Pick Small for sleep debt, Medium for the current or next energy window, or Large for the daily curve and upcoming windows. Tapping a widget opens the matching tab. A widget gets a summary from Awaken, not raw Apple Health records. That summary is visible on your Home Screen; remove the widget if you prefer not to show it there.
+
+For a device build, choose the same team for **Awaken** and **AwakenWidgets**. If you change the app’s bundle identifier, give the widget the same prefix followed by `.widgets`. In **Signing & Capabilities**, register or select the same App Group for both targets, and set the project’s `AWAKEN_APP_GROUP` build setting to that ID (default: `group.com.installity.awaken`). Update `ios/project.yml` as well if you regenerate the project. Apple’s [iOS capability matrix](https://developer.apple.com/help/account/reference/supported-capabilities-ios/) lists App Groups as supported for free Apple Developer accounts (Xcode Personal Teams). Apple’s [App Groups guide](https://developer.apple.com/documentation/xcode/configuring-app-groups) explains registration.
