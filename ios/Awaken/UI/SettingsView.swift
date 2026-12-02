@@ -12,6 +12,7 @@ struct SettingsView: View {
                 detail: "Choose a sleep goal and decide where Awaken gets your nights."
             )
             healthCard
+            healthSourcesCard
             goalCard
             VStack(alignment: .leading, spacing: 9) {
                 AwakenCardHeading(
@@ -85,6 +86,50 @@ struct SettingsView: View {
             }
         }
         .awakenCard()
+    }
+
+    private var healthSourcesCard: some View {
+        let sources = model.healthSleepSources
+        return VStack(alignment: .leading, spacing: 10) {
+            AwakenCardHeading(
+                title: "Sources in Apple Health", kicker: "Sleep data", icon: "list.bullet", tint: NightPalette.coral
+            )
+            Text("Sleep samples Awaken can read from the last 14 nights, regardless of the selected source.")
+                .font(.footnote)
+                .foregroundStyle(NightPalette.quiet)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if sources.isEmpty {
+                Text("No recent sources found. Sync Apple Health to check for sleep samples.")
+                    .font(.footnote)
+                    .foregroundStyle(NightPalette.quiet)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            ForEach(sources) { source in
+                Divider().overlay(NightPalette.line)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(source.id.name.isEmpty ? "Unknown source" : source.id.name)
+                        .font(.subheadline.weight(.semibold))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Bundle ID: \(source.id.bundleIdentifier.isEmpty ? "Unknown" : source.id.bundleIdentifier)")
+                        Text("Product type: \(source.id.productType ?? "Unknown")")
+                        Text("Classified as: \(classification(source.kind))")
+                        Text(source.count == 1 ? "1 sample" : "\(source.count) samples")
+                    }
+                    .font(.caption)
+                    .foregroundStyle(NightPalette.quiet)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .awakenCard()
+    }
+
+    private func classification(_ kind: SleepSourceKind) -> String {
+        if case .other = kind { return "Other" }
+        return kind.title
     }
 
     private var goalCard: some View {

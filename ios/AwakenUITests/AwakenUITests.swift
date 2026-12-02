@@ -47,6 +47,37 @@ final class AwakenUITests: XCTestCase {
     }
 
     @MainActor
+    func testImportedSleepSourceAttribution() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing", UUID().uuidString, "--sleep-source-fixtures"]
+        app.launch()
+
+        let log = app.tabBars.buttons["Log"]
+        XCTAssertTrue(log.waitForExistence(timeout: 5))
+        log.tap()
+        let nights = app.descendants(matching: .any).matching(identifier: "journal-night")
+        for source in ["Apple Watch and Sleep Cycle", "Sleep Cycle", "Apple Watch"] {
+            let night = nights.matching(NSPredicate(format: "label ENDSWITH %@", "Recorded by \(source)")).firstMatch
+            XCTAssertTrue(night.waitForExistence(timeout: 5), "Missing night recorded by \(source)")
+        }
+        capture("Log sleep sources", app)
+
+        app.tabBars.buttons["Settings"].tap()
+        let heading = app.staticTexts["Sources in Apple Health"]
+        let cycle = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@", "com.lexwarelabs.goodmorning")
+        ).firstMatch
+        for _ in 0..<3 where !cycle.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(heading.exists)
+        XCTAssertTrue(cycle.isHittable)
+        XCTAssertTrue(cycle.label.contains("iPhone16,1"))
+        XCTAssertTrue(cycle.label.contains("Classified as: Sleep Cycle"))
+        XCTAssertTrue(cycle.label.contains("2 samples"))
+        capture("Settings sleep sources", app)
+    }
+
+    @MainActor
     private func capture(_ name: String, _ app: XCUIApplication) {
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = name

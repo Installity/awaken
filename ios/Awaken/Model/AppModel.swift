@@ -6,10 +6,12 @@ import WidgetKit
 struct AppJournalNight: Identifiable {
     fileprivate let night: SleepNight
     let isManual: Bool
+    let sources: [SleepSourceKind]
 
-    init(night: SleepNight, isManual: Bool) {
+    init(night: SleepNight, isManual: Bool, sources: [SleepSourceKind]) {
         self.night = night
         self.isManual = isManual
+        self.sources = sources
     }
 
     var id: Date { wakeDate }
@@ -20,6 +22,18 @@ struct AppJournalNight: Identifiable {
     var bedtimeMinutes: Int { SleepMath.minutesSinceMidnight(bedtime) }
     var wakeMinutes: Int { SleepMath.minutesSinceMidnight(wakeTime) }
     var sleptMinutes: Int { night.sleptMinutes }
+}
+
+struct HealthSleepSource: Identifiable {
+    struct ID: Hashable {
+        let name: String
+        let bundleIdentifier: String
+        let productType: String?
+    }
+
+    let id: ID
+    let kind: SleepSourceKind
+    let count: Int
 }
 
 @MainActor
@@ -37,8 +51,9 @@ final class AppModel {
     @ObservationIgnored private let health = HealthSleepStore()
     @ObservationIgnored private let journal: LocalSleepJournal
     @ObservationIgnored private let publishesWidgetSnapshot: Bool
-    @ObservationIgnored private var healthSamples: [SleepSample] = []
+    private var healthSamples: [SleepSample] = []
     private var importedNights: [SleepNight] = []
+    private var importedSources: [Date: [SleepSourceKind]] = [:]
     private var manualEntries: [ManualSleepEntry] = []
     private var preferredSleepNeedMinutes: Int
     private var preferredSourceFilter: SleepSourceFilter
@@ -93,7 +108,12 @@ final class AppModel {
         let manualNights = manualEntries.compactMap { $0.night(in: calendar) }
         let manualDays = Set(manualNights.map(\.date))
         return SleepNight.merged(imported: importedNights, manual: manualNights, calendar: calendar)
-            .map { AppJournalNight(night: $0, isManual: manualDays.contains($0.date)) }
+            .map { night in
+                let isManual = manualDays.contains(night.date)
+                return AppJournalNight(
+                    night: night, isManual: isManual, sources: isManual ? [] : importedSources[night.date, default: []]
+                )
+            }
     }
 
     var debtMinutes: Int {
@@ -106,6 +126,25 @@ final class AppModel {
 
     var isHealthAvailable: Bool { health.isAvailable }
 
+    var healthSleepSources: [HealthSleepSource] {
+        let calendar = Self.localCalendar
+        let now = Date.now
+        guard let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: now),
+              let cutoff = calendar.date(byAdding: .day, value: -14, to: noon)
+        else { return [] }
+        let groups = Dictionary(grouping: healthSamples.filter { $0.end > cutoff && $0.end <= now }) {
+            HealthSleepSource.ID(
+                name: $0.sourceName, bundleIdentifier: $0.sourceBundleIdentifier, productType: $0.productType
+            )
+        }
+        return groups.compactMap { id, samples in
+            samples.first.map { HealthSleepSource(id: id, kind: SleepSourceKind(sample: $0), count: samples.count) }
+        }.sorted {
+            ($0.id.name, $0.id.bundleIdentifier, $0.id.productType ?? "")
+                < ($1.id.name, $1.id.bundleIdentifier, $1.id.productType ?? "")
+        }
+    }
+
     var healthStatusMessage: String {
         if !isHealthAvailable {
             return "Apple Health isn’t available on this device. You can still log sleep by hand."
@@ -117,6 +156,11 @@ final class AppModel {
         }
         if !checkedHealthThisLaunch { return "Sync to check for sleep in Apple Health." }
         if importedNights.isEmpty {
+            if sourceFilter == .sleepCycle {
+                return "No overnight Sleep Cycle data found. Check Sleep Cycle → Profile → More → Apple Health "
+                    + "(or Settings → Apple Health), then check Health → Sleep → Data Sources & Access for Sleep Cycle "
+                    + "and Awaken’s Sleep access."
+            }
             return "No overnight sleep is available for this source. Check Awaken’s Sleep access in the Health app, or log a night by hand."
         }
         return "Imported sleep is up to date."
@@ -195,6 +239,34 @@ final class AppModel {
     }
 
     #if DEBUG && targetEnvironment(simulator)
+    func loadSleepSourceFixtures() {
+        let calendar = Self.localCalendar
+        let now = Date.now
+        guard let morning = calendar.date(bySettingHour: 7, minute: 0, second: 0, of: now) else { return }
+        let daysBack = morning <= now ? 0 : 1
+
+        // HealthKit assigns Awaken's identity to samples it writes.
+        healthSamples = (0..<3).flatMap { offset -> [SleepSample] in
+            guard let wake = calendar.date(byAdding: .day, value: -daysBack - offset, to: morning) else { return [] }
+            let start = wake.addingTimeInterval(-7 * 3600)
+            let watch = SleepSample(
+                start: start, end: wake, stage: .asleepCore,
+                sourceName: "Apple Watch", sourceBundleIdentifier: "com.apple.health", productType: "Watch7,5"
+            )
+            let cycle = SleepSample(
+                start: start, end: wake, stage: offset == 1 ? .inBed : .asleepUnspecified,
+                sourceName: "Sleep Cycle", sourceBundleIdentifier: "com.lexwarelabs.goodmorning", productType: "iPhone16,1"
+            )
+            switch offset {
+            case 0: return [watch, cycle]
+            case 1: return [cycle]
+            default: return [watch]
+            }
+        }
+        updateImportedNights()
+        skipHealthOnboarding()
+    }
+
     func loadSampleHealthData() async {
         guard isHealthAvailable, !isSyncing, !Task.isCancelled else { return }
         isSyncing = true
@@ -241,9 +313,9 @@ final class AppModel {
     }
 
     private func updateImportedNights() {
-        importedNights = SleepImport.nights(
-            from: healthSamples, filter: sourceFilter, calendar: Self.localCalendar
-        )
+        let calendar = Self.localCalendar
+        importedNights = SleepImport.nights(from: healthSamples, filter: sourceFilter, calendar: calendar)
+        importedSources = SleepImport.sources(from: healthSamples, filter: sourceFilter, calendar: calendar)
     }
 
     private func restoreJournalIfNeeded() {

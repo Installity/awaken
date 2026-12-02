@@ -21,7 +21,9 @@ struct AwakenApp: App {
             let journal = FileManager.default.temporaryDirectory
                 .appendingPathComponent(runID.uuidString, isDirectory: true)
                 .appendingPathComponent("manual-sleep.json")
-            return AppModel(preferences: preferences, journalURL: journal)
+            let model = AppModel(preferences: preferences, journalURL: journal)
+            if arguments.contains("--sleep-source-fixtures") { model.loadSleepSourceFixtures() }
+            return model
         }
         #endif
         return AppModel()
