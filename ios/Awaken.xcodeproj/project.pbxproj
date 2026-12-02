@@ -7,25 +7,43 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1690A4F66DB577FA90B57DA8 /* WidgetSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B52FE8B82A36184E0F5FB23B /* WidgetSnapshotStore.swift */; };
+		1C4AC98E4E39D6FDFF7B6C24 /* WidgetSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B52FE8B82A36184E0F5FB23B /* WidgetSnapshotStore.swift */; };
 		2A13425B8B8A6CB7A69EEB38 /* LocalSleepJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19131AF46E56522169970D8A /* LocalSleepJournal.swift */; };
+		384218C685D9A7431A452220 /* WidgetLayoutContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 833B8E57EBA76C55539DFFDF /* WidgetLayoutContent.swift */; };
 		636C03B3AFAC5316CED73F4E /* AwakenRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7224347EDB8910822E56B51C /* AwakenRootView.swift */; };
 		6401E4DC02513A3D77539875 /* RhythmViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D05923EF67F9AF6C518DD76D /* RhythmViews.swift */; };
 		847D41DFFFB5BA7D048370A7 /* HealthKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 914BA6CB260B15740E6FBAE3 /* HealthKit.framework */; };
+		8D07CB2B64A51309D27B9550 /* AwakenCore in Frameworks */ = {isa = PBXBuildFile; productRef = 2CE452798D96D9BC39BB62FF /* AwakenCore */; };
 		8D28A1E8C0FAAB5C50ED2C4F /* AwakenStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03FB9906EDD3F25DF20C6CA1 /* AwakenStyle.swift */; };
 		933164FEF76820E9CE6E06F6 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08B4591074B93DB61683F1F2 /* SettingsView.swift */; };
 		9BF0FA17D014DE47B65CDA5B /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B410D7EBB3EC5421717891DD /* AppModel.swift */; };
 		AAB98271D24A5F6DCF951A62 /* AwakenCore in Frameworks */ = {isa = PBXBuildFile; productRef = C1D8B0766A6C5783413F62DD /* AwakenCore */; };
+		B7D6E2147B22FA3D490FD648 /* WidgetSnapshotLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21922E4260A35DE544FE621F /* WidgetSnapshotLayout.swift */; };
 		B80E4670C3CC0EAD75FD1ABA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 565BB3324621FD29582226E8 /* Assets.xcassets */; };
+		BCAD787552A37545D029F5E2 /* AwakenWidgetBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B655137BDE731BFE0B1E9BB /* AwakenWidgetBackdrop.swift */; };
 		BD826B21F729C86F10A0B38F /* HealthWelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 611BDDF36766E402239BE59B /* HealthWelcomeView.swift */; };
+		BDF3F15EDBCDFB150848DAA8 /* AwakenWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 12D2944FF80D84F2ED710067 /* AwakenWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C389CFBF8717A53843710282 /* JournalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3003573F0435F7AA96670AE1 /* JournalView.swift */; };
 		D24FD4C826F1F01F3FF81361 /* EnergyChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1401C11284AA276F03DECCEF /* EnergyChart.swift */; };
+		D63E552E4A355E94B09AA0E5 /* AwakenWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C680857601BCC729CCC84C0 /* AwakenWidgets.swift */; };
 		D791AD8C74413A3D25F3A4D6 /* HealthSleepStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F4DC84BFCFD0CF37B843C52 /* HealthSleepStore.swift */; };
+		DF1F0B3D3737B361A5CEB67E /* WidgetEnergyPlot.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC258552B7D32B5E7F01942 /* WidgetEnergyPlot.swift */; };
 		E2DCC5E5FA34675FAA1C3631 /* AwakenApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC5D2BC82944D04392AD1F19 /* AwakenApp.swift */; };
 		E323F67A1E9AC25E41A2E213 /* AwakenUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AA14E0EFBE7D1869A4E049F /* AwakenUITests.swift */; };
 		E51B5611DD0CCCEF34DE8B4C /* DebtGauge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C53A8B4275F4D1F546005DDC /* DebtGauge.swift */; };
+		ED6FC94D8B32DCB9B4825560 /* AwakenWidgetContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE430D82BA25180BCE2AB14B /* AwakenWidgetContent.swift */; };
+		F4E70828B8DD075937593D7D /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 27E5DFA8043FC085DF3EA7A3 /* WidgetKit.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		4DF861AB7D3E98008FA33237 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E23DD07011DA68B5C06EBC0F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 778949E1CB9CF7B6C90F0BCE;
+			remoteInfo = AwakenWidgets;
+		};
 		91565998E80B1C2CC88B9639 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = E23DD07011DA68B5C06EBC0F /* Project object */;
@@ -35,28 +53,60 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		5BED6D191BEFDF7C3E4B3D89 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				BDF3F15EDBCDFB150848DAA8 /* AwakenWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		03FB9906EDD3F25DF20C6CA1 /* AwakenStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AwakenStyle.swift; sourceTree = "<group>"; };
 		08B4591074B93DB61683F1F2 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		10F1D7FB46743EE89EE051E3 /* AwakenCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = AwakenCore; path = AwakenCore; sourceTree = SOURCE_ROOT; };
+		12D2944FF80D84F2ED710067 /* AwakenWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = AwakenWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		1401C11284AA276F03DECCEF /* EnergyChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnergyChart.swift; sourceTree = "<group>"; };
 		19131AF46E56522169970D8A /* LocalSleepJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalSleepJournal.swift; sourceTree = "<group>"; };
 		1AA14E0EFBE7D1869A4E049F /* AwakenUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AwakenUITests.swift; sourceTree = "<group>"; };
+		21922E4260A35DE544FE621F /* WidgetSnapshotLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshotLayout.swift; sourceTree = "<group>"; };
+		27E5DFA8043FC085DF3EA7A3 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		3003573F0435F7AA96670AE1 /* JournalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalView.swift; sourceTree = "<group>"; };
+		3B655137BDE731BFE0B1E9BB /* AwakenWidgetBackdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AwakenWidgetBackdrop.swift; sourceTree = "<group>"; };
+		3C680857601BCC729CCC84C0 /* AwakenWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AwakenWidgets.swift; sourceTree = "<group>"; };
 		565BB3324621FD29582226E8 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		611BDDF36766E402239BE59B /* HealthWelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthWelcomeView.swift; sourceTree = "<group>"; };
 		7224347EDB8910822E56B51C /* AwakenRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AwakenRootView.swift; sourceTree = "<group>"; };
+		833B8E57EBA76C55539DFFDF /* WidgetLayoutContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetLayoutContent.swift; sourceTree = "<group>"; };
 		914BA6CB260B15740E6FBAE3 /* HealthKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = HealthKit.framework; path = System/Library/Frameworks/HealthKit.framework; sourceTree = SDKROOT; };
 		9B096390BA958406E4C77E64 /* Awaken.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Awaken.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9F4DC84BFCFD0CF37B843C52 /* HealthSleepStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSleepStore.swift; sourceTree = "<group>"; };
 		A1FD39345389797CB7089C6C /* AwakenUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AwakenUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B410D7EBB3EC5421717891DD /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		B52FE8B82A36184E0F5FB23B /* WidgetSnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshotStore.swift; sourceTree = "<group>"; };
 		C53A8B4275F4D1F546005DDC /* DebtGauge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebtGauge.swift; sourceTree = "<group>"; };
 		CC5D2BC82944D04392AD1F19 /* AwakenApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AwakenApp.swift; sourceTree = "<group>"; };
 		D05923EF67F9AF6C518DD76D /* RhythmViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RhythmViews.swift; sourceTree = "<group>"; };
+		DE430D82BA25180BCE2AB14B /* AwakenWidgetContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AwakenWidgetContent.swift; sourceTree = "<group>"; };
+		EFC258552B7D32B5E7F01942 /* WidgetEnergyPlot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetEnergyPlot.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		4468A7D91C9FBA42200B3DF7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8D07CB2B64A51309D27B9550 /* AwakenCore in Frameworks */,
+				F4E70828B8DD075937593D7D /* WidgetKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A233ED12ED0DB70F1BEFCC5F /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -77,12 +127,26 @@
 			path = AwakenUITests;
 			sourceTree = "<group>";
 		};
+		244FF0B48C68B195A065C2F6 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				3B655137BDE731BFE0B1E9BB /* AwakenWidgetBackdrop.swift */,
+				DE430D82BA25180BCE2AB14B /* AwakenWidgetContent.swift */,
+				EFC258552B7D32B5E7F01942 /* WidgetEnergyPlot.swift */,
+				833B8E57EBA76C55539DFFDF /* WidgetLayoutContent.swift */,
+				21922E4260A35DE544FE621F /* WidgetSnapshotLayout.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
 		37F50E757B2E0DD6DB0593D1 = {
 			isa = PBXGroup;
 			children = (
 				9070566059C934F058E31594 /* Awaken */,
 				143FA4FB808B69CDEF2FE9AA /* AwakenUITests */,
+				C59162FA690E04B7D87C5B28 /* AwakenWidgets */,
 				EE80BA4C353585CD3B9E5ABF /* Packages */,
+				FEF990667BCF1D35725F30EE /* WidgetShared */,
 				A7B7ECC71BE70E702C7840CE /* Frameworks */,
 				7C1FFF0EE456D99B7E8A0D6A /* Products */,
 			);
@@ -118,6 +182,7 @@
 			children = (
 				9B096390BA958406E4C77E64 /* Awaken.app */,
 				A1FD39345389797CB7089C6C /* AwakenUITests.xctest */,
+				12D2944FF80D84F2ED710067 /* AwakenWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -137,8 +202,18 @@
 			isa = PBXGroup;
 			children = (
 				914BA6CB260B15740E6FBAE3 /* HealthKit.framework */,
+				27E5DFA8043FC085DF3EA7A3 /* WidgetKit.framework */,
 			);
 			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		C59162FA690E04B7D87C5B28 /* AwakenWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				3C680857601BCC729CCC84C0 /* AwakenWidgets.swift */,
+				244FF0B48C68B195A065C2F6 /* Views */,
+			);
+			path = AwakenWidgets;
 			sourceTree = "<group>";
 		};
 		EE80BA4C353585CD3B9E5ABF /* Packages */ = {
@@ -147,6 +222,14 @@
 				10F1D7FB46743EE89EE051E3 /* AwakenCore */,
 			);
 			name = Packages;
+			sourceTree = "<group>";
+		};
+		FEF990667BCF1D35725F30EE /* WidgetShared */ = {
+			isa = PBXGroup;
+			children = (
+				B52FE8B82A36184E0F5FB23B /* WidgetSnapshotStore.swift */,
+			);
+			path = WidgetShared;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -159,10 +242,12 @@
 				E85D4C954C8BBC9227EADE0D /* Sources */,
 				CB8D5B030089D1EB60F9853F /* Resources */,
 				A233ED12ED0DB70F1BEFCC5F /* Frameworks */,
+				5BED6D191BEFDF7C3E4B3D89 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				2F18F2B7B477AEC8BAB5466A /* PBXTargetDependency */,
 			);
 			name = Awaken;
 			packageProductDependencies = (
@@ -171,6 +256,25 @@
 			productName = Awaken;
 			productReference = 9B096390BA958406E4C77E64 /* Awaken.app */;
 			productType = "com.apple.product-type.application";
+		};
+		778949E1CB9CF7B6C90F0BCE /* AwakenWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C748869FC5305F86D00646F6 /* Build configuration list for PBXNativeTarget "AwakenWidgets" */;
+			buildPhases = (
+				6257A767E9DA861B2E6393A1 /* Sources */,
+				4468A7D91C9FBA42200B3DF7 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = AwakenWidgets;
+			packageProductDependencies = (
+				2CE452798D96D9BC39BB62FF /* AwakenCore */,
+			);
+			productName = AwakenWidgets;
+			productReference = 12D2944FF80D84F2ED710067 /* AwakenWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 		E0843DA04A851FC703D318DA /* AwakenUITests */ = {
 			isa = PBXNativeTarget;
@@ -203,7 +307,19 @@
 						DevelopmentTeam = "";
 						ProvisioningStyle = Automatic;
 						SystemCapabilities = {
+							com.apple.ApplicationGroups.iOS = {
+								enabled = 1;
+							};
 							com.apple.HealthKit = {
+								enabled = 1;
+							};
+						};
+					};
+					778949E1CB9CF7B6C90F0BCE = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+						SystemCapabilities = {
+							com.apple.ApplicationGroups.iOS = {
 								enabled = 1;
 							};
 						};
@@ -232,6 +348,7 @@
 			projectRoot = "";
 			targets = (
 				67BDB0F182C99B3FE963C8A8 /* Awaken */,
+				778949E1CB9CF7B6C90F0BCE /* AwakenWidgets */,
 				E0843DA04A851FC703D318DA /* AwakenUITests */,
 			);
 		};
@@ -257,6 +374,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		6257A767E9DA861B2E6393A1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BCAD787552A37545D029F5E2 /* AwakenWidgetBackdrop.swift in Sources */,
+				ED6FC94D8B32DCB9B4825560 /* AwakenWidgetContent.swift in Sources */,
+				D63E552E4A355E94B09AA0E5 /* AwakenWidgets.swift in Sources */,
+				DF1F0B3D3737B361A5CEB67E /* WidgetEnergyPlot.swift in Sources */,
+				384218C685D9A7431A452220 /* WidgetLayoutContent.swift in Sources */,
+				B7D6E2147B22FA3D490FD648 /* WidgetSnapshotLayout.swift in Sources */,
+				1690A4F66DB577FA90B57DA8 /* WidgetSnapshotStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		E85D4C954C8BBC9227EADE0D /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -273,12 +404,18 @@
 				2A13425B8B8A6CB7A69EEB38 /* LocalSleepJournal.swift in Sources */,
 				6401E4DC02513A3D77539875 /* RhythmViews.swift in Sources */,
 				933164FEF76820E9CE6E06F6 /* SettingsView.swift in Sources */,
+				1C4AC98E4E39D6FDFF7B6C24 /* WidgetSnapshotStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		2F18F2B7B477AEC8BAB5466A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 778949E1CB9CF7B6C90F0BCE /* AwakenWidgets */;
+			targetProxy = 4DF861AB7D3E98008FA33237 /* PBXContainerItemProxy */;
+		};
 		E036FD71B9CA7010BD7B0E13 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 67BDB0F182C99B3FE963C8A8 /* Awaken */;
@@ -291,6 +428,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				AWAKEN_APP_GROUP = group.com.installity.awaken;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -362,6 +500,29 @@
 			};
 			name = Release;
 		};
+		B5255B39E7AFDECA7BABFF82 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = AppConfig/AwakenWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "AppConfig/Widgets-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.installity.awaken.widgets;
+				PRODUCT_NAME = AwakenWidgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		C4E6D1203BD7DDEAF8390360 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -406,6 +567,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				AWAKEN_APP_GROUP = group.com.installity.awaken;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -490,6 +652,29 @@
 			};
 			name = Debug;
 		};
+		F7FAF1C3BF812466F8EADF24 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = AppConfig/AwakenWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "AppConfig/Widgets-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.installity.awaken.widgets;
+				PRODUCT_NAME = AwakenWidgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -520,6 +705,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		C748869FC5305F86D00646F6 /* Build configuration list for PBXNativeTarget "AwakenWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B5255B39E7AFDECA7BABFF82 /* Debug */,
+				F7FAF1C3BF812466F8EADF24 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -530,6 +724,10 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		2CE452798D96D9BC39BB62FF /* AwakenCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AwakenCore;
+		};
 		C1D8B0766A6C5783413F62DD /* AwakenCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = AwakenCore;

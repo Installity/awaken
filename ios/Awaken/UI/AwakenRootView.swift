@@ -9,6 +9,15 @@ struct AwakenRootView: View {
 
     private enum Tab: Hashable {
         case home, log, schedule, settings
+
+        init?(url: URL) {
+            guard url.scheme?.lowercased() == "awaken", url.path.isEmpty || url.path == "/" else { return nil }
+            switch url.host?.lowercased() {
+            case "home": self = .home
+            case "schedule": self = .schedule
+            default: return nil
+            }
+        }
     }
 
     var body: some View {
@@ -31,6 +40,9 @@ struct AwakenRootView: View {
         .foregroundStyle(NightPalette.ink)
         .tint(NightPalette.sky)
         .preferredColorScheme(.dark)
+        .onOpenURL { url in
+            if let tab = Tab(url: url) { selectedTab = tab }
+        }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {
                 Task { await model.refreshOnForeground() }
