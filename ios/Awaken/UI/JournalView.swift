@@ -102,9 +102,7 @@ struct JournalView: View {
                 Text(SleepMath.formatDuration(night.sleptMinutes))
                     .font(.subheadline.monospacedDigit().weight(.semibold))
                     .foregroundStyle(NightPalette.sky)
-                Text(night.isManual ? "Manual" : "Apple Health")
-                    .font(.caption)
-                    .foregroundStyle(NightPalette.quiet)
+                sourceChip(night)
             }
             if editable {
                 Image(systemName: "pencil")
@@ -112,6 +110,41 @@ struct JournalView: View {
                     .foregroundStyle(NightPalette.sky)
                     .accessibilityHidden(true)
             }
+        }
+    }
+
+    private func sourceChip(_ night: AppJournalNight) -> some View {
+        let titles = night.isManual ? ["Manual"] : night.sources.map(\.title)
+        let names = titles.isEmpty ? ["Unknown source"] : titles
+
+        return HStack(spacing: 4) {
+            if night.isManual {
+                Image(systemName: "person")
+            } else if night.sources.isEmpty {
+                Image(systemName: "heart")
+            } else {
+                ForEach(night.sources.prefix(2), id: \.self) { source in
+                    Image(systemName: sourceIcon(source))
+                }
+            }
+            Text(names.joined(separator: " + "))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.caption)
+        .foregroundStyle(NightPalette.quiet)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+        .background(NightPalette.line, in: Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(night.isManual ? "Manual" : "Recorded by \(names.formatted(.list(type: .and)))")
+    }
+
+    private func sourceIcon(_ source: SleepSourceKind) -> String {
+        switch source {
+        case .appleWatch: "applewatch"
+        case .sleepCycle: "waveform"
+        case .iPhone: "iphone"
+        case .other: "heart"
         }
     }
 }

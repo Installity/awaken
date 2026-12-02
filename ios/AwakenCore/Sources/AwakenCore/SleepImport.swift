@@ -41,6 +41,46 @@ public struct SleepSample: Sendable {
     }
 }
 
+public enum SleepSourceKind: Hashable, Sendable {
+    case appleWatch
+    case sleepCycle
+    case iPhone
+    case other(String)
+
+    public init(sample: SleepSample) {
+        let name = sample.sourceName.lowercased()
+        let product = sample.productType?.lowercased()
+        if sample.sourceBundleIdentifier.lowercased().hasPrefix("com.lexwarelabs")
+            || name == "sleep cycle" || name.hasPrefix("sleep cycle ") {
+            self = .sleepCycle
+        } else if product?.hasPrefix("watch") == true || name.contains("apple watch") {
+            self = .appleWatch
+        } else if product?.hasPrefix("iphone") == true {
+            self = .iPhone
+        } else {
+            self = .other(sample.sourceName)
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .appleWatch: "Apple Watch"
+        case .sleepCycle: "Sleep Cycle"
+        case .iPhone: "iPhone"
+        case .other(let name): name.isEmpty ? "Unknown source" : name
+        }
+    }
+
+    fileprivate var sortPriority: Int {
+        switch self {
+        case .appleWatch: 0
+        case .sleepCycle: 1
+        case .iPhone: 2
+        case .other: 3
+        }
+    }
+}
+
 public enum SleepSourceFilter: String, CaseIterable, Codable, Identifiable, Sendable {
     case all
     case appleWatch
@@ -57,18 +97,10 @@ public enum SleepSourceFilter: String, CaseIterable, Codable, Identifiable, Send
     }
 
     public func includes(_ sample: SleepSample) -> Bool {
-        let name = sample.sourceName.lowercased()
-        let isSleepCycle = sample.sourceBundleIdentifier.lowercased().hasPrefix("com.lexwarelabs")
-            || name == "sleep cycle" || name.hasPrefix("sleep cycle ")
         switch self {
-        case .all:
-            return true
-        case .appleWatch:
-            return !isSleepCycle && (
-                sample.productType?.lowercased().hasPrefix("watch") == true || name.contains("apple watch")
-            )
-        case .sleepCycle:
-            return isSleepCycle
+        case .all: true
+        case .appleWatch: SleepSourceKind(sample: sample) == .appleWatch
+        case .sleepCycle: SleepSourceKind(sample: sample) == .sleepCycle
         }
     }
 }
@@ -84,37 +116,72 @@ public enum SleepImport {
         calendar: Calendar = .current
     ) -> [SleepNight] {
         let selected = samples.filter { $0.start < $0.end && filter.includes($0) }
-        let asleep = union(selected.filter { $0.stage.isAsleep })
-        let inBed = union(selected.filter { $0.stage == .inBed })
-
-        let asleepSessions = sessions(in: asleep)
-        let asleepByDay = Dictionary(grouping: asleepSessions) { journalDay(for: $0.end, calendar: calendar) }
-
-        // An in-bed record can end past noon while its matching sleep ends before noon.
-        // Both lists are chronological, so intervals already passed cannot overlap a later session.
-        var asleepIndex = asleep.startIndex
-        let fallbackSessions = sessions(in: inBed).filter { session in
-            guard asleepByDay[journalDay(for: session.end, calendar: calendar)] == nil else { return false }
-            while asleepIndex < asleep.endIndex, asleep[asleepIndex].end <= session.start {
-                asleepIndex += 1
-            }
-            return asleepIndex == asleep.endIndex || asleep[asleepIndex].start >= session.end
-        }
-        let byDay = Dictionary(grouping: asleepSessions + fallbackSessions) {
-            journalDay(for: $0.end, calendar: calendar)
-        }
-
-        let nights = byDay.compactMap { day, candidates -> SleepNight? in
-            let overnight = candidates.filter { $0.seconds >= TimeInterval(minimumSessionMinutes * 60) }
-            guard let start = overnight.map(\.start).min(), let end = overnight.map(\.end).max() else {
-                return nil
-            }
-            let seconds = overnight.reduce(0) { $0 + $1.seconds }
+        let (asleep, fallback) = contributingSessions(from: selected, calendar: calendar)
+        let byDay = Dictionary(grouping: asleep + fallback) { journalDay(for: $0.end, calendar: calendar) }
+        let nights = byDay.compactMap { day, sessions -> SleepNight? in
+            guard let start = sessions.map(\.start).min(), let end = sessions.map(\.end).max() else { return nil }
+            let seconds = sessions.reduce(0) { $0 + $1.seconds }
             return SleepNight(
                 date: day, bedtime: start, wakeTime: end, sleptMinutes: Int((seconds / 60).rounded())
             )
         }
         return SleepMath.recentNights(nights)
+    }
+
+    /// Lists sources contributing to each imported journal day, including overlapping asleep samples.
+    public static func sources(
+        from samples: [SleepSample],
+        filter: SleepSourceFilter = .all,
+        calendar: Calendar = .current
+    ) -> [Date: [SleepSourceKind]] {
+        let selected = samples.filter { $0.start < $0.end && filter.includes($0) }
+        let (asleep, fallback) = contributingSessions(from: selected, calendar: calendar)
+        var byDay: [Date: Set<SleepSourceKind>] = [:]
+
+        func attribute(_ samples: [SleepSample], to sessions: [Session]) {
+            guard !sessions.isEmpty else { return }
+            var sessionIndex = sessions.startIndex
+            for sample in samples.sorted(by: { $0.start < $1.start }) {
+                while sessionIndex < sessions.endIndex, sessions[sessionIndex].end <= sample.start {
+                    sessionIndex += 1
+                }
+                guard sessionIndex < sessions.endIndex else { break }
+                let session = sessions[sessionIndex]
+                // A sample is contiguous, so it can overlap at most one session of its own stage group.
+                guard sample.end > session.start else { continue }
+                let day = journalDay(for: session.end, calendar: calendar)
+                byDay[day, default: []].insert(SleepSourceKind(sample: sample))
+            }
+        }
+
+        attribute(selected.filter { $0.stage.isAsleep }, to: asleep)
+        attribute(selected.filter { $0.stage == .inBed }, to: fallback)
+        return byDay.mapValues { sources in
+            sources.sorted { ($0.sortPriority, $0.title) < ($1.sortPriority, $1.title) }
+        }
+    }
+
+    private static func contributingSessions(
+        from selected: [SleepSample], calendar: Calendar
+    ) -> (asleep: [Session], fallback: [Session]) {
+        let asleep = union(selected.filter { $0.stage.isAsleep })
+        let inBed = union(selected.filter { $0.stage == .inBed })
+
+        let asleepSessions = sessions(in: asleep)
+        let asleepDays = Set(asleepSessions.map { journalDay(for: $0.end, calendar: calendar) })
+
+        // An in-bed record can end past noon while its matching sleep ends before noon.
+        // Both lists are chronological, so intervals already passed cannot overlap a later session.
+        var asleepIndex = asleep.startIndex
+        let fallbackSessions = sessions(in: inBed).filter { session in
+            guard !asleepDays.contains(journalDay(for: session.end, calendar: calendar)) else { return false }
+            while asleepIndex < asleep.endIndex, asleep[asleepIndex].end <= session.start {
+                asleepIndex += 1
+            }
+            return asleepIndex == asleep.endIndex || asleep[asleepIndex].start >= session.end
+        }
+        let minimum = TimeInterval(minimumSessionMinutes * 60)
+        return (asleepSessions.filter { $0.seconds >= minimum }, fallbackSessions.filter { $0.seconds >= minimum })
     }
 
     private struct Interval {

@@ -33,6 +33,54 @@ final class SleepImportTests: XCTestCase {
         ])
     }
 
+    func testSourcesCreditOnlySamplesUsedByEachNight() {
+        let samples = [
+            watch(date(1, 23), date(2, 7), .asleepCore),
+            cycle(date(1, 22), date(2, 8), .inBed),
+            cycle(date(2, 23), date(3, 7), .asleepUnspecified),
+            watch(date(3, 23), date(4, 7), .asleepCore),
+            cycle(date(4, 1), date(4, 5), .asleepUnspecified),
+            cycle(date(4, 23), date(5, 7), .inBed),
+            watch(date(5, 1), date(5, 2), .awake),
+            cycle(date(5, 17), date(5, 18), .asleepUnspecified),
+        ]
+        let sources = SleepImport.sources(from: samples, calendar: calendar)
+        XCTAssertEqual(sources, [
+            date(2): [.appleWatch],
+            date(3): [.sleepCycle],
+            date(4): [.appleWatch, .sleepCycle],
+            date(5): [.sleepCycle],
+        ])
+        XCTAssertEqual(Set(sources.keys), Set(SleepImport.nights(from: samples, calendar: calendar).map(\.date)))
+        XCTAssertEqual(SleepImport.sources(from: samples, filter: .appleWatch, calendar: calendar), [
+            date(2): [.appleWatch],
+            date(4): [.appleWatch],
+        ])
+        XCTAssertEqual(SleepImport.sources(from: samples, filter: .sleepCycle, calendar: calendar), [
+            date(2): [.sleepCycle],
+            date(3): [.sleepCycle],
+            date(4): [.sleepCycle],
+            date(5): [.sleepCycle],
+        ])
+    }
+
+    func testSourcesFollowSessionWakeAndSortWithoutDuplicates() {
+        func sample(_ name: String, productType: String? = nil) -> SleepSample {
+            SleepSample(
+                start: date(2, 10), end: date(2, 11), stage: .asleepUnspecified,
+                sourceName: name, sourceBundleIdentifier: "example.source", productType: productType
+            )
+        }
+        let samples = [
+            sample("Z Sleep"), sample("iPhone", productType: "iPhone15,2"), sample("A Sleep"),
+            sample("Sleep Cycle"), sample("Sleep Cycle"),
+            watch(date(2, 11), date(2, 13), .asleepCore),
+        ]
+        XCTAssertEqual(SleepImport.sources(from: samples, calendar: calendar), [
+            date(3): [.appleWatch, .sleepCycle, .iPhone, .other("A Sleep"), .other("Z Sleep")],
+        ])
+    }
+
     func testInBedFallbackDependsOnSelectedSources() {
         let cycleBed = cycle(date(3, 23), date(4, 7), .inBed)
         let watchSleep = watch(date(3, 23, 30), date(4, 6, 30), .asleepCore)
@@ -57,6 +105,18 @@ final class SleepImportTests: XCTestCase {
             sourceName: "Other", sourceBundleIdentifier: "example.other", productType: "iPhone15,2"
         )
         let cycleOnWatch = cycle(date(1), date(2), .asleepUnspecified)
+        let watchByProduct = watch(date(1), date(2), .asleepCore)
+        let other = SleepSample(
+            start: date(1), end: date(2), stage: .asleepUnspecified,
+            sourceName: "Other tracker", sourceBundleIdentifier: "example.other"
+        )
+
+        XCTAssertEqual(SleepSourceKind(sample: cycleOnWatch), .sleepCycle)
+        XCTAssertEqual(SleepSourceKind(sample: byName), .sleepCycle)
+        XCTAssertEqual(SleepSourceKind(sample: watchByProduct), .appleWatch)
+        XCTAssertEqual(SleepSourceKind(sample: watchByName), .appleWatch)
+        XCTAssertEqual(SleepSourceKind(sample: unrelated), .iPhone)
+        XCTAssertEqual(SleepSourceKind(sample: other), .other("Other tracker"))
 
         XCTAssertTrue(SleepSourceFilter.sleepCycle.includes(byName))
         XCTAssertTrue(SleepSourceFilter.sleepCycle.includes(cycleOnWatch))
@@ -136,7 +196,7 @@ final class SleepImportTests: XCTestCase {
     private func cycle(_ start: Date, _ end: Date, _ stage: SleepStage) -> SleepSample {
         SleepSample(
             start: start, end: end, stage: stage,
-            sourceName: "Sleep data", sourceBundleIdentifier: "com.lexwarelabs.SleepCycle", productType: "Watch6,18"
+            sourceName: "Sleep data", sourceBundleIdentifier: "com.lexwarelabs.goodmorning", productType: "Watch6,18"
         )
     }
 
