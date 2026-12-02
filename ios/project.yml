@@ -1,0 +1,63 @@
+name: Awaken
+options:
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "16.0"
+packages:
+  AwakenCore:
+    path: AwakenCore
+settings:
+  base:
+    DEVELOPMENT_TEAM: ""
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+targets:
+  Awaken:
+    type: application
+    platform: iOS
+    sources:
+      - Awaken
+    dependencies:
+      - package: AwakenCore
+      - sdk: HealthKit.framework
+    attributes:
+      SystemCapabilities:
+        com.apple.HealthKit:
+          enabled: 1
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.installity.awaken
+        PRODUCT_NAME: Awaken
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: 1
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: AppConfig/Awaken.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+      configs:
+        Debug:
+          INFOPLIST_FILE: AppConfig/Debug-Info.plist
+        Release:
+          INFOPLIST_FILE: AppConfig/Info.plist
+  AwakenUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - AwakenUITests
+    dependencies:
+      - target: Awaken
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.installity.awaken.uitests
+schemes:
+  Awaken:
+    build:
+      targets:
+        Awaken: all
+    test:
+      config: Debug
+      targets:
+        - AwakenUITests

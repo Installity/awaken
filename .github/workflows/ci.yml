@@ -26,3 +26,23 @@ jobs:
       - run: pnpm verify
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e
+
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - name: Test AwakenCore
+        run: swift test --package-path ios/AwakenCore
+      - name: Build and test the iOS app
+        run: |
+          destination=$(xcrun simctl list devices available -j | jq -er '
+            .devices | to_entries
+            | map(select(.key | contains("SimRuntime.iOS-")))
+            | sort_by(.key | split("iOS-")[1] | split("-") | map(tonumber))
+            | reverse | map(.value[] | select(.name | startswith("iPhone")))
+            | first | .udid')
+          xcodebuild -project ios/Awaken.xcodeproj -scheme Awaken \\
+            -destination "platform=iOS Simulator,id=$destination" \\
+            -parallel-testing-enabled NO \\
+            -resultBundlePath "$RUNNER_TEMP/Awaken.xcresult" build test
